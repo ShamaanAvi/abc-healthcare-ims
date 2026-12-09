@@ -1,0 +1,65 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : repository root
+#  File       : docker-compose.yml
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : One-command start of the whole system. Phase 0 contains the
+#               shared infrastructure only (PostgreSQL with eight databases,
+#               RabbitMQ with management UI). Spring services and the web
+#               client are added phase by phase.
+#  Design ref : CWK1 Fig. 2 and AWS deployment view, TRD Section 14, ADR-P3
+#  Traces to  : NFR9, S-2, S-3
+# ============================================================================
+# Usage:  cp .env.example .env  &&  docker compose up --build
+
+name: ims
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ims-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_USER}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    # Not published to the host by default (TRD 14). For local inspection:
+    #   docker compose exec postgres psql -U ims -d patient_db
+    healthcheck:
+      # TCP check on the last database created by init.sql: TCP is only
+      # opened after init scripts finish, so "healthy" means all 8 DBs exist.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d audit_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: ims-rabbitmq
+    hostname: ims-rabbitmq            # fixed node name so queues persist across restarts
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?set RABBITMQ_DEFAULT_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?set RABBITMQ_DEFAULT_PASS in .env}
+    ports:
+      - "5672:5672"                   # AMQP
+      - "15672:15672"                 # management UI
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-ims.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  rabbitdata:
