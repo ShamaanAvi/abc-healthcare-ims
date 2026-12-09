@@ -1,0 +1,471 @@
+# TRD: Technical Requirements and Design, ABC Healthcare IMS Prototype
+
+Read `PRD.md` first for the what and why. This document is the how. Names in this file (classes, endpoints, events, ports) are fixed: they trace to CWK1 and the presentation depends on them matching.
+
+---
+
+## 1. Architecture overview
+
+```
+           React web client (5173)          Java CLI client
+                      \                      /
+                       HTTPS/REST + JSON (JWT)
+                                 |
+                      api-gateway (8080)  <---- discovery-server / Eureka (8761)
+                                 |
+   ------------------------------------------------------------------------
+   |        |        |         |           |           |          |       |
+ auth    patient   staff    imaging    workflow   diagnosis   billing   audit
+ 8081     8082     8083      8084        8085        8086       8087     8088
+   |        |        |         |  \         |           |          |       |
+ auth_db patient_db staff_db imaging_db  workflow_db diagnosis_db billing_db audit_db
+                               |
+                         image files (volume, or MinIO/S3 via profile)
+
+ RabbitMQ topic exchange "ims.events":
+   imaging   --image.uploaded-->        workflow
+   diagnosis --report.drafted-->        workflow
+   diagnosis --report.confirmed-->      workflow
+   workflow  --task.recorded-->         billing
+   all       --audit.<service>-->       audit
+```
+
+Sync calls (HTTP interface clients via Eureka load balancing):
+
+| Caller | Callee | Why |
+|---|---|---|
+| patient-service | auth-service | create / disable login when patient is created / deleted |
+| staff-service | auth-service | create / disable login for staff |
+| imaging-service | patient-service | verify patient exists and is active before upload |
+| diagnosis-service | imaging-service | fetch image (patientId, modality) when drafting a report |
+| patient-service | workflow, diagnosis, billing | compose patient history (parallel) |
+
+## 2. Technology versions
+
+Verify on https://start.spring.io before generating; use the newest patch of each line that is mutually compatible.
+
+| Item | Version |
+|---|---|
+| Java | 21 (LTS). Java 25 also acceptable. |
+| Spring Boot | 4.0.x (or 4.1.x if Spring Cloud release train supports it) |
+| Spring Cloud | 2025.1.x "Oakwood" |
+| Build | Maven 3.9+, multi-module, Maven Wrapper committed |
+| DB | PostgreSQL 16 (single container, eight databases) |
+| Broker | RabbitMQ 4.x with management plugin |
+| JWT | `io.jsonwebtoken:jjwt-api/impl/jackson` 0.12.x (or Spring Security `NimbusJwtDecoder` with HS256) |
+| API docs | `springdoc-openapi-starter-webmvc-ui` (version compatible with Boot 4) |
+| Tests | JUnit 5, Mockito, AssertJ, Spring Boot Test, Testcontainers (optional) |
+| Web | Node 22 LTS, React 19, TypeScript 5, Vite, React Router, Axios, Tailwind CSS |
+| CLI | Java 21, `java.net.http.HttpClient`, Jackson, no framework |
+| Containers | Docker, Docker Compose v2 |
+
+**Spring Boot 4 notes for the agent:** Boot 4 uses Jackson 3 (package `tools.jackson.*`), modular starters (check exact starter names on start.spring.io, e.g. web MVC starter), Jakarta EE 11, and built-in HTTP Service Client support for `@HttpExchange` interfaces. Spring Cloud Gateway's server starter is `spring-cloud-starter-gateway-server-webflux`.
+
+**Fallback (ADR-P1):** if Boot 4 + Cloud 2025.1 cannot be made to work within 2 hours, switch the parent to Spring Boot 3.5.x + Spring Cloud 2025.0.x, record the decision in `docs/adr/ADR-P1-framework-version.md`, and continue. Do not mix generations.
+
+## 3. Repository layout
+
+```
+ims/
+├── pom.xml                         # parent POM (packaging pom), dependencyManagement, modules
+├── mvnw, .mvn/
+├── docker-compose.yml
+├── .env.example                    # JWT_SECRET, DB creds; copy to .env
+├── README.md
+├── CLAUDE.md, PRD.md, TRD.md, IMPLEMENTATION_PLAN.md, PRESENTATION_AND_DEMO_GUIDE.md
+├── docs/
+│   ├── architecture/               # CWK1 diagrams (PNG) for traceability
+│   ├── adr/                        # ADR-P1.. for prototype decisions
+│   └── traceability.md             # FR -> class -> endpoint -> test table
+├── infra/
+│   ├── postgres/init.sql           # CREATE DATABASE x8
+│   └── rabbitmq/definitions.json   # optional: pre-declared exchange/queues
+├── seed/images/                    # placeholder PNGs for demo
+├── ims-common/                     # shared component (jar)
+├── discovery-server/
+├── api-gateway/
+├── auth-service/
+├── patient-service/
+├── staff-service/
+├── imaging-service/
+├── workflow-service/
+├── diagnosis-service/
+├── billing-service/
+├── audit-service/
+├── cli-client/
+├── web-client/                     # Vite React app (own Dockerfile, nginx)
+└── http/ims-api.http               # runnable request collection (IntelliJ/VS Code REST Client)
+```
+
+## 4. Package structure inside every service
+
+Base package: `uk.ac.kingston.ims.<service>` (e.g. `uk.ac.kingston.ims.patient`).
+
+```
+<service>/src/main/java/uk/ac/kingston/ims/<service>/
+├── <Service>Application.java
+├── api/            # @RestController classes + request/response DTO records
+├── domain/         # entities, value objects, enums (no Spring web imports)
+├── repository/     # Spring Data interfaces
+├── service/        # service interfaces + *Impl classes (business rules)
+├── client/         # @HttpExchange interfaces to other services
+├── messaging/      # event publishers and @RabbitListener consumers
+├── config/         # security, RabbitMQ, client beans, OpenAPI
+└── exception/      # domain exceptions (handler lives in ims-common)
+```
+
+Rule: `domain` must not import from `api`, `client`, `messaging` or Spring web. Controllers never call repositories directly.
+
+## 5. ims-common (shared component)
+
+Kept deliberately small, to avoid coupling services (justify in presentation).
+
+| Class / interface | Purpose |
+|---|---|
+| `events.ImageUploadedEvent` (record) | `eventId UUID, occurredAt Instant, imageId UUID, patientId long, modality String, diseaseCategory String, uploadedBy long` |
+| `events.ReportDraftedEvent` | `eventId, occurredAt, reportId long, imageId UUID, patientId long, modality String, radiologistId long` |
+| `events.ReportConfirmedEvent` | `eventId, occurredAt, reportId, imageId, patientId, modality, doctorId long` |
+| `events.TaskRecordedEvent` | `eventId, occurredAt, taskId long, patientId long, imageId UUID (nullable), taskType String, modality String (nullable), performedBy long` |
+| `events.AuditEvent` | `eventId, occurredAt, actorId Long, actorRole String, action String (READ/CREATE/UPDATE/DELETE/DENIED/LOGIN), resourceType String, resourceId String, patientId Long, sourceService String, outcome String` |
+| `events.EventRouting` | constants: `EXCHANGE="ims.events"`, routing keys `image.uploaded`, `report.drafted`, `report.confirmed`, `task.recorded`, `audit.` prefix |
+| `security.Roles` | constants `ADMIN, DOCTOR, RADIOLOGIST, PATIENT` |
+| `security.JwtService` | `parse(token)`, `validate(token)` returning `AuthenticatedUser(userId, username, role, personId)` |
+| `security.JwtAuthenticationFilter` | `OncePerRequestFilter` that sets Spring Security context from Bearer token |
+| `security.CurrentUser` | helper to get `AuthenticatedUser` from context |
+| `security.TokenRelay` | `ClientHttpRequestInterceptor` that forwards the incoming `Authorization` header on outgoing HTTP client calls |
+| `audit.AuditPublisher` (interface) + `RabbitAuditPublisher` | `publish(AuditEvent)`; services call it on patient-data reads/changes and on denials |
+| `error.ApiError` (record) + `error.GlobalExceptionHandler` (`@RestControllerAdvice`) + `error.NotFoundException`, `ConflictException`, `ForbiddenException`, `ValidationException` | uniform error JSON |
+| `config.CommonRabbitConfig` | declares `TopicExchange ims.events`, `Jackson` JSON message converter |
+
+Auto-configuration: expose via `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` so services just add the dependency.
+
+## 6. Security design
+
+- **auth-service** issues JWT (HS256) with claims: `sub`=userId, `username`, `role`, `personId` (patient or staff ID, null for admin), `iat`, `exp` (+60 min). Secret from env `JWT_SECRET` (≥ 32 bytes).
+- **api-gateway** validates the token on every route except `POST /api/auth/login`, `/actuator/health`, Swagger paths. Invalid → 401 JSON.
+- **Every service** also validates the token (`JwtAuthenticationFilter` from ims-common) and enforces roles with `@PreAuthorize` (enable method security). This is defence in depth (CWK1 ADR-05).
+- **Ownership rule** (FR4, NFR2): when role is `PATIENT`, any endpoint with a `patientId` must check `currentUser.personId == patientId`, else throw `ForbiddenException` and publish an `AuditEvent` with `action=DENIED`.
+- Passwords: `BCryptPasswordEncoder`.
+- Internal endpoints (`/internal/**`) are only called service-to-service with the forwarded admin JWT; they still require `ADMIN`.
+- CORS: gateway allows `http://localhost:5173`.
+- Note for presentation: in AWS this maps to Amazon Cognito + RS256 + JWKS (CWK1 Table 17).
+
+## 7. Service specifications
+
+Common to every business service: Eureka client, Actuator (`/actuator/health`), springdoc, ims-common, PostgreSQL datasource `jdbc:postgresql://postgres:5432/<db>`, `spring.jpa.hibernate.ddl-auto=update` (acceptable for prototype; mention Flyway as improvement), JSON logs not required.
+
+### 7.1 discovery-server (8761)
+Eureka server, `@EnableEurekaServer`, self-preservation off for local.
+
+### 7.2 api-gateway (8080)
+
+Routes (no path rewriting; services expose `/api/...` themselves):
+
+| Route id | Path predicate | Target |
+|---|---|---|
+| auth | `/api/auth/**` | `lb://auth-service` |
+| patients | `/api/patients/**` | `lb://patient-service` |
+| staff | `/api/staff/**` | `lb://staff-service` |
+| images | `/api/images/**` | `lb://imaging-service` |
+| workflow | `/api/workflow/**` | `lb://workflow-service` |
+| reports | `/api/reports/**` | `lb://diagnosis-service` |
+| billing | `/api/billing/**` | `lb://billing-service` |
+| audit | `/api/audit/**` | `lb://audit-service` |
+
+Also: global JWT validation filter (`JwtGatewayFilter` implements `GlobalFilter, Ordered`), request logging filter with a generated `X-Correlation-Id` header passed downstream, CORS config, max request size 50 MB for image upload.
+
+### 7.3 auth-service (8081, db `auth_db`)
+
+Entity `UserAccount`: `id Long (identity)`, `username String unique`, `passwordHash String`, `role Role (enum)`, `personId Long nullable`, `enabled boolean`, `createdAt Instant`.
+
+| Method | Path | Role | Body / result |
+|---|---|---|---|
+| POST | `/api/auth/login` | public | `{username,password}` → `{token, expiresAt, userId, username, role, personId}`; publishes `AuditEvent(LOGIN)` |
+| GET | `/api/auth/me` | any | current user |
+| POST | `/internal/users` | ADMIN | `{username,password,role,personId}` → 201 `UserAccountResponse`; 409 if username exists |
+| PUT | `/internal/users/person/{personId}/disable` | ADMIN | disables login for that person |
+
+Classes: `AuthController`, `InternalUserController`, `AuthService` (interface) / `AuthServiceImpl`, `UserAccountRepository`, `TokenIssuer`, `SeedUsersRunner`.
+
+### 7.4 patient-service (8082, db `patient_db`)
+
+Domain:
+- `Person` (abstract, `@MappedSuperclass`): `fullName`, `address Address (@Embedded)`, `dateOfBirth LocalDate`, `email`, `phone`, `createdAt Instant`; method `getDisplayName()`.
+- `Address` (`@Embeddable`): `line1, city, postcode, country`.
+- `Patient extends Person` (`@Entity`): `id Long` from sequence `patient_id_seq` starting **100000**, allocationSize 1; `nhsNumber String`; `conditions List<String>` (`@ElementCollection`); `status PatientStatus {ACTIVE, INACTIVE}`; methods `addCondition(String)`, `deactivate()`, `isActive()`.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| POST | `/api/patients` | ADMIN | body `CreatePatientRequest{fullName, address, dateOfBirth, email, phone, nhsNumber, conditions[], username, password}`; creates patient, then calls `AuthClient.createUser(... role PATIENT, personId)`; if auth fails, delete the patient row and return 502 (compensation) |
+| GET | `/api/patients` | ADMIN, DOCTOR, RADIOLOGIST | params `q` (name contains, case-insensitive), `page`, `size`, `sort=createdAt,desc`; ACTIVE only |
+| GET | `/api/patients/{id}` | ADMIN, DOCTOR, RADIOLOGIST, PATIENT(own) | audit READ |
+| PUT | `/api/patients/{id}` | ADMIN | update fields (not id) |
+| DELETE | `/api/patients/{id}` | ADMIN | `deactivate()`, `AuthClient.disableUser(personId)`, 204 |
+| GET | `/api/patients/count` | ADMIN | `{ "activePatients": n }` |
+| GET | `/api/patients/{id}/history` | ADMIN, DOCTOR, RADIOLOGIST, PATIENT(own) | API composition, see 7.4.1 |
+| GET | `/api/patients/{id}/exists` | any staff (internal use) | `{exists, active}` |
+
+#### 7.4.1 History composition (`PatientHistoryService`)
+
+1. Authorise (ownership rule).
+2. Call in parallel (use `CompletableFuture.supplyAsync` with a bounded executor; or virtual threads): `WorkflowClient.getTasks(patientId)`, `DiagnosisClient.getReports(patientId)`, `BillingClient.getAccount(patientId)`. Timeout 3 s each.
+3. Map each to `HistoryEntry(timestamp Instant, type String, description String, imageId UUID?, taskId Long?, reportId Long?, amount BigDecimal?)`.
+4. Merge into one `List<HistoryEntry>`, sort by timestamp (desc default, `order=asc` param).
+5. Return `PatientHistoryResponse(patient summary, entries, totalCost, partial boolean, warnings[])`. If billing is down, return entries with `partial=true` and a warning instead of failing (CWK1 Section 3.4 S5).
+
+### 7.5 staff-service (8083, db `staff_db`)
+
+Domain: `Person` (same mapped superclass shape, own copy in this service or from a small `domain` package; do NOT share entities through ims-common), `MedicalStaff` (abstract `@Entity`, `@Inheritance(SINGLE_TABLE)`, `@DiscriminatorColumn("staff_type")`, id sequence `staff_id_seq` starting **500000**, `registrationNumber`, `department`, `status`, abstract `boolean canConfirmReports()`), `Doctor` (`specialty`, returns true), `Radiologist` (`subSpecialty`, returns false).
+
+| Method | Path | Roles |
+|---|---|---|
+| POST | `/api/staff` | ADMIN; body includes `staffType` DOCTOR/RADIOLOGIST, `username`, `password`; factory method `StaffFactory.create(request)` uses `switch` on staffType; creates login via `AuthClient` |
+| GET | `/api/staff` | ADMIN; filter `type` |
+| GET | `/api/staff/{id}` | ADMIN, DOCTOR, RADIOLOGIST |
+| PUT | `/api/staff/{id}` | ADMIN |
+| DELETE | `/api/staff/{id}` | ADMIN (deactivate + disable login) |
+| GET | `/api/staff/count` | ADMIN, `{doctors, radiologists, total}` |
+
+### 7.6 imaging-service (8084, db `imaging_db`)
+
+Domain: `MedicalImage` (`id UUID`, `patientId Long`, `modality ImageModality`, `diseaseCategory DiseaseCategory`, `bodyPart String`, `originalFilename String`, `contentType String`, `sizeBytes long`, `storageKey String`, `uploadedBy Long`, `uploadedAt Instant`). Enums `ImageModality {MRI, CT, XRAY}` and `DiseaseCategory {LUNG_CANCER, BRAIN_CANCER, BREAST_CANCER, FRACTURE, OTHER}`.
+
+Component interface:
+```java
+public interface ImageStorage {
+    String store(String key, InputStream data, long size, String contentType);
+    InputStream load(String key);
+    void delete(String key);
+}
+```
+Implementations: `LocalImageStorage` (`@Profile("!s3")`, root dir from `ims.storage.local-root`, default `/data/images`) and `S3ImageStorage` (`@Profile("s3")`, AWS SDK v2 `S3Client`, endpoint override for MinIO). Storage key format: `images/{yyyy}/{MM}/{uuid}` (no patient names).
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| POST | `/api/images` | RADIOLOGIST, ADMIN | multipart: `file`, `patientId`, `modality`, `diseaseCategory`, `bodyPart`; validate type (png, jpeg, dicom `application/dicom` or `.dcm`), size ≤ 50 MB; `PatientClient.exists(patientId)` must be active; store file first, then save metadata, then publish `ImageUploadedEvent` |
+| GET | `/api/images` | staff roles; PATIENT(own patientId) | filters `patientId, modality, diseaseCategory, from, to` (JPA Specification or derived queries) |
+| GET | `/api/images/{id}` | staff; PATIENT(own) | metadata |
+| GET | `/api/images/{id}/content` | staff; PATIENT(own) | streams file with content type |
+
+### 7.7 workflow-service (8085, db `workflow_db`)
+
+Domain: `WorkflowTask` (`id Long identity`, `patientId`, `imageId UUID nullable`, `reportId Long nullable`, `taskType TaskType`, `modality String nullable`, `performedBy Long`, `timestamp Instant`, `notes String`, `sourceEventId UUID unique` for idempotency). Enum `TaskType {IMAGE_UPLOAD, IMAGE_REVIEW, REPORT_CONFIRMATION, CONSULTATION}`.
+
+Consumers (`WorkflowEventListener`, queue `workflow.events.q` bound to `image.uploaded`, `report.drafted`, `report.confirmed`; DLQ `workflow.events.dlq`):
+
+| Event | Task created |
+|---|---|
+| `ImageUploadedEvent` | IMAGE_UPLOAD, performedBy=uploadedBy |
+| `ReportDraftedEvent` | IMAGE_REVIEW, performedBy=radiologistId |
+| `ReportConfirmedEvent` | REPORT_CONFIRMATION, performedBy=doctorId |
+
+After saving, publish `TaskRecordedEvent`. Skip if `sourceEventId` already processed.
+
+| Method | Path | Roles |
+|---|---|---|
+| GET | `/api/workflow/tasks?patientId=&order=asc|desc` | staff; PATIENT(own). Repository: `findByPatientIdOrderByTimestampDesc/Asc` |
+| POST | `/api/workflow/tasks` | DOCTOR, ADMIN; manual `CONSULTATION` only (FR16); publishes `TaskRecordedEvent` |
+| GET | `/api/workflow/tasks/{id}` | staff |
+
+Index: `(patient_id, timestamp)`.
+
+### 7.8 diagnosis-service (8086, db `diagnosis_db`)
+
+Domain: `DiagnosticReport` (`id Long identity`, `patientId`, `imageId UUID`, `radiologistId Long`, `findings String (TEXT)`, `diagnosis String`, `status ReportStatus {DRAFT, CONFIRMED}`, `createdAt`, `updatedAt`, `confirmedBy Long`, `confirmedAt Instant`, `modality String`).
+
+Behaviour on entity (encapsulation):
+```java
+public void confirm(Long doctorId) {           // name and signature match CWK1 Fig. 3
+    if (status == ReportStatus.CONFIRMED) throw new ConflictException("Report already confirmed"); // Traces: FR9
+    this.status = ReportStatus.CONFIRMED;
+    this.confirmedBy = doctorId;
+    this.confirmedAt = Instant.now();
+}
+public void revise(String findings, String diagnosis) { /* only when DRAFT, else ConflictException */ }
+```
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| POST | `/api/reports` | RADIOLOGIST | `{imageId, findings, diagnosis}`; `ImagingClient.getImage(imageId)` gives patientId + modality; publish `ReportDraftedEvent` |
+| PUT | `/api/reports/{id}` | RADIOLOGIST | revise draft only |
+| PUT | `/api/reports/{id}/confirm` | DOCTOR | 409 if already confirmed; publish `ReportConfirmedEvent` |
+| GET | `/api/reports?patientId=&status=` | staff; PATIENT(own, CONFIRMED only) | |
+| GET | `/api/reports/{id}` | staff; PATIENT(own) | |
+| GET | `/api/reports/pending` | DOCTOR | status DRAFT, oldest first |
+
+### 7.9 billing-service (8087, db `billing_db`)
+
+Domain: `Charge` (`id`, `patientId`, `taskId Long unique` (idempotency), `taskType`, `modality`, `amount BigDecimal(10,2)`, `createdAt`). `PatientAccount` is a **read model built in the service layer**, not a table: `PatientAccount(patientId, List<Charge> charges)` with `getTotalCost()` summing amounts.
+
+Strategy components:
+```java
+public interface PricingStrategy {
+    ImageModality modality();                 // or null for non-image tasks
+    BigDecimal calculate(TaskType taskType);
+}
+public abstract class ModalityPricingStrategy implements PricingStrategy {
+    protected abstract BigDecimal multiplier();
+    public BigDecimal calculate(TaskType t) { return Tariff.baseCost(t).multiply(multiplier()).setScale(2, HALF_UP); }
+}
+// XRayPricing (1.0), CtPricing (1.8), MriPricing (2.5) extend ModalityPricingStrategy; @Component each
+public class PricingStrategyFactory { // injected List<PricingStrategy>, selects by modality; CONSULTATION -> base cost
+```
+`Tariff` holds base costs as constants (`IMAGE_UPLOAD=20.00`, `IMAGE_REVIEW=80.00`, `REPORT_CONFIRMATION=40.00`, `CONSULTATION=60.00`).
+
+Consumer: `TaskRecordedListener` on queue `billing.tasks.q` (binding `task.recorded`, DLQ `billing.tasks.dlq`) → `BillingService.recordCharge(event)`; ignore duplicates by `taskId`.
+
+| Method | Path | Roles |
+|---|---|---|
+| GET | `/api/billing/patients/{patientId}` | ADMIN, DOCTOR; PATIENT(own) → `{patientId, charges[], totalCost}` |
+| GET | `/api/billing/summary` | ADMIN → `{totalCost, patientsBilled, chargeCount}` |
+| GET | `/api/billing/tariff` | any → tariff table (shows strategy output) |
+
+### 7.10 audit-service (8088, db `audit_db`)
+
+Entity `AuditRecord` (all `AuditEvent` fields; append-only: no update/delete endpoints; repository extends `Repository` not `JpaRepository` with only `save` and finders). Consumer on `audit.q` bound to `audit.#`.
+
+| Method | Path | Roles |
+|---|---|---|
+| GET | `/api/audit?patientId=&action=&from=&to=` | ADMIN, newest first, paged |
+
+## 8. HTTP interface clients (Boot 4 HTTP Service Clients)
+
+```java
+@HttpExchange("/api/patients")
+public interface PatientClient {
+    @GetExchange("/{id}/exists") PatientExistsResponse exists(@PathVariable long id);
+}
+```
+Register with `@ImportHttpServices(group = "patient", types = PatientClient.class)` and configure base URL `http://patient-service` with a `@LoadBalanced RestClient.Builder` (or set `spring.http.serviceclient.patient.base-url`). Add `TokenRelay` interceptor so the caller's JWT is forwarded. Set connect/read timeouts (2 s / 3 s). If HTTP Service Client auto-config is awkward, build proxies manually with `HttpServiceProxyFactory` + `RestClientAdapter`; keep the interface the same.
+
+Clients to create: `AuthClient` (patient, staff), `PatientClient` (imaging), `ImagingClient` (diagnosis), `WorkflowClient`, `DiagnosisClient`, `BillingClient` (patient).
+
+## 9. Messaging configuration
+
+- Exchange: `ims.events`, type topic, durable.
+- Queues (durable, each with DLX `ims.dlx` and DLQ): `workflow.events.q`, `billing.tasks.q`, `audit.q`.
+- Message converter: JSON (Jackson). Include `__TypeId__` mapping or use a per-listener typed method with `@Payload`. Prefer one listener method per event type with distinct routing keys.
+- Publishing: after DB commit (use `TransactionSynchronization.afterCommit` or `@TransactionalEventListener(phase = AFTER_COMMIT)` to publish), so events never reference rolled-back data. Mention outbox pattern as a production improvement.
+- Retry: Spring AMQP retry 3 attempts with backoff, then DLQ.
+
+## 10. Data
+
+`infra/postgres/init.sql`:
+```sql
+CREATE DATABASE auth_db; CREATE DATABASE patient_db; CREATE DATABASE staff_db; CREATE DATABASE imaging_db;
+CREATE DATABASE workflow_db; CREATE DATABASE diagnosis_db; CREATE DATABASE billing_db; CREATE DATABASE audit_db;
+```
+One Postgres user `ims` for the prototype (state in README that production uses one user per service + RDS).
+
+Seeding: each service has a `@Profile("seed")`-guarded or `ims.seed.enabled=true` `CommandLineRunner` that inserts the PRD Section 9 data only if its table is empty. Seed IDs must be fixed (100000-100002, 500000-500001) so cross-service references line up. For seeded images/reports/tasks/charges, seed directly in each service's DB with consistent IDs and timestamps instead of relying on events (deterministic demo). Seeded image files are copied from `/seed/images` into storage on first start.
+
+## 11. Error model
+
+All errors: `{"timestamp":"...","status":404,"error":"Not Found","message":"Patient 123 not found","path":"/api/patients/123","correlationId":"..."}`.
+
+| Exception | Status |
+|---|---|
+| `ValidationException`, `MethodArgumentNotValidException` | 400 (include field errors) |
+| unauthenticated | 401 |
+| `ForbiddenException`, `AccessDeniedException` | 403 |
+| `NotFoundException` | 404 |
+| `ConflictException` | 409 |
+| downstream service failure | 502 |
+| unexpected | 500 (no stack trace in body) |
+
+Use Bean Validation (`@NotBlank`, `@Email`, `@Past`, `@Size`) on request records.
+
+## 12. web-client
+
+Vite + React + TS. Folder layout: `src/api/` (axios instance with JWT interceptor, one module per service), `src/auth/` (AuthContext, ProtectedRoute with allowed roles), `src/pages/`, `src/components/`, `src/types/` (TS types mirroring DTOs).
+
+| Route | Roles | Content |
+|---|---|---|
+| `/login` | public | username/password form, error message |
+| `/admin` | ADMIN | stat cards: active patients, staff total, total cost, charges; links |
+| `/admin/patients` | ADMIN | table with search, add (modal form incl. username/password), edit, delete (confirm dialog) |
+| `/admin/staff` | ADMIN | table, add doctor/radiologist, delete |
+| `/admin/audit` | ADMIN | audit table with filters, DENIED rows highlighted |
+| `/patients/:id` | staff, PATIENT(own) | patient card + history timeline (date ordered, icons per type) + total cost |
+| `/radiology/upload` | RADIOLOGIST, ADMIN | patient picker, file input, modality and disease selects, submit |
+| `/radiology/reports/new?imageId=` | RADIOLOGIST | findings/diagnosis form |
+| `/doctor/pending` | DOCTOR | pending reports list, open, confirm button (shows 409 message if already confirmed) |
+| `/me` | PATIENT | redirect to `/patients/{personId}` |
+
+UX: role-aware nav bar, toast messages for success/error, loading states, accessible labels (WCAG basics: labels, focus states, contrast). Served in Docker by nginx on port 5173 (or 80 mapped to 5173) with `VITE_API_BASE=http://localhost:8080`.
+
+## 13. cli-client
+
+Plain Java 21 console app (`uk.ac.kingston.ims.cli`). Classes: `ImsCliApplication` (main loop), `ConsoleMenu` (prints menu, reads choice with `Scanner`, `switch` on choice), `ApiClient` (wraps `HttpClient`, stores JWT, JSON via Jackson), `commands/` (one class per command implementing interface `CliCommand { String label(); void execute(ApiClient api, Scanner in); }`), `TablePrinter` (formatted output).
+
+Menu:
+```
+=== ABC Healthcare IMS (CLI) ===
+1. Login
+2. List patients
+3. Add patient
+4. Delete patient
+5. Count patients
+6. Total cost (billing summary)
+7. View patient history
+8. List staff
+0. Exit
+```
+Run: `java -jar cli-client/target/cli-client.jar --api http://localhost:8080`.
+
+## 14. docker-compose.yml requirements
+
+- Services: `postgres` (mount init.sql, healthcheck `pg_isready`), `rabbitmq` (management image, ports 5672, 15672, healthcheck), `discovery-server`, `api-gateway`, eight business services, `web-client`. Optional `minio` under compose profile `s3`.
+- Each Spring service: multi-stage Dockerfile (Maven build stage → `eclipse-temurin:21-jre` runtime), `JAVA_TOOL_OPTIONS=-Xmx256m`, env vars for DB URL, Rabbit host, Eureka URL, `JWT_SECRET`, `depends_on` with `condition: service_healthy` for postgres and rabbitmq, healthcheck on `/actuator/health`.
+- Volumes: `pgdata`, `imagedata` (imaging-service `/data/images`), `./seed/images:/seed/images:ro`.
+- Expose only gateway (8080), eureka (8761), rabbit UI (15672), web (5173) to host by default; business service ports may be exposed for Swagger during development.
+
+## 15. Testing
+
+| Level | What | Tool |
+|---|---|---|
+| Unit | `PricingStrategyFactory` and each strategy (table-driven: 4 task types × 3 modalities, plus CONSULTATION) | JUnit 5 parameterized |
+| Unit | `DiagnosticReport.confirm()` and `revise()` state rules | JUnit 5 |
+| Unit | `PatientServiceImpl` create/deactivate with mocked repository and `AuthClient` (including compensation when auth fails) | Mockito |
+| Unit | `PatientHistoryService` merge + sort + partial result when billing fails | Mockito |
+| Unit | `WorkflowEventListener` idempotency | Mockito |
+| Web slice | `@WebMvcTest` for one controller per service with security (401/403 cases) | Spring Boot Test |
+| Integration (optional) | billing listener with real RabbitMQ and Postgres | Testcontainers |
+| End to end | `http/ims-api.http` scripted flow: login → create patient → upload → report → confirm → history → totals | REST Client |
+| Script | `scripts/smoke-test.sh` using curl + jq to run the same flow and assert £252.00 | bash |
+
+Target: ≥ 70% line coverage on `service` and `domain` packages (JaCoCo report in parent build).
+
+## 16. Observability (lightweight)
+
+- Actuator health on all services; gateway route list at `/actuator/gateway/routes`.
+- Correlation ID filter: gateway adds `X-Correlation-Id`; services put it in MDC and log pattern; forward it on outgoing HTTP calls and as an AMQP header.
+- Log one INFO line per event published/consumed: `event=ImageUploaded imageId=... patientId=...` (no names or conditions in logs: privacy).
+
+## 17. Design-to-code traceability (must be kept up to date in `docs/traceability.md`)
+
+| CWK1 element | Code element |
+|---|---|
+| Fig. 2 component "Auth Service / IAuthAPI" | `auth-service`, `AuthController`, `AuthClient` |
+| Fig. 2 "Patient Service / IPatientAPI, IHistoryAPI" | `PatientController`, `PatientHistoryController`, `PatientService`, `PatientHistoryService` |
+| Fig. 2 "Message Broker ims.events" | `EventRouting`, `CommonRabbitConfig` |
+| Fig. 3 `Person`, `Address`, `Patient` | `patient-service/domain/Person.java`, `Address.java`, `Patient.java` |
+| Fig. 3 `MedicalStaff`, `Doctor`, `Radiologist` | `staff-service/domain/*` |
+| Fig. 3 `UserAccount` | `auth-service/domain/UserAccount.java` |
+| Fig. 3 `MedicalImage`, `ImageModality`, `DiseaseCategory`, `ImageStorage`, `LocalImageStorage`, `S3ImageStorage` | `imaging-service/domain/*`, `imaging-service/storage/*` |
+| Fig. 3 `WorkflowTask`, `TaskType` | `workflow-service/domain/*` |
+| Fig. 3 `DiagnosticReport` | `diagnosis-service/domain/DiagnosticReport.java` |
+| Fig. 3 `Charge`, `PatientAccount`, `PricingStrategy`, `XRayPricing`, `CtPricing`, `MriPricing` | `billing-service/domain/*`, `billing-service/pricing/*` |
+| Fig. 4 upload sequence | `ImageController.upload` → `ImageServiceImpl.upload` → `ImageStorage.store` → `ImageEventPublisher` → `WorkflowEventListener` → `TaskRecordedListener` |
+| Fig. 5 report sequence | `ReportController.create/confirm` → `DiagnosticReport.confirm` → events |
+| Fig. 6 history sequence | `PatientHistoryService.getHistory` parallel clients |
+| Table 11 tariff | `Tariff`, strategies, `PricingStrategyTest` |
+| Table 12 endpoints | controllers listed in Section 7 |
+
+## 18. Prototype ADRs to write in `docs/adr/`
+
+- ADR-P1 Framework versions (Boot 4 / Cloud 2025.1, or fallback).
+- ADR-P2 HS256 shared secret in prototype vs Cognito RS256 in production.
+- ADR-P3 Single Postgres container with 8 databases vs one per service.
+- ADR-P4 Events published after commit vs transactional outbox.
+- ADR-P5 Local file storage default, S3 adapter via profile.
