@@ -19,11 +19,14 @@ import { ROLES } from './types/common';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminPatientsPage } from './pages/AdminPatientsPage';
 import { AdminStaffPage } from './pages/AdminStaffPage';
+import { DoctorPendingPage } from './pages/DoctorPendingPage';
 import { HomeRedirect } from './pages/HomeRedirect';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PatientDetailPage } from './pages/PatientDetailPage';
 import { PatientSearchPage } from './pages/PatientSearchPage';
+import { RadiologyUploadPage } from './pages/RadiologyUploadPage';
+import { ReportDraftPage } from './pages/ReportDraftPage';
 
 /** All routes of the web client (TRD 12). */
 export function App() {
@@ -42,6 +45,15 @@ export function App() {
         </Route>
         <Route element={<ProtectedRoute roles={ROLES} />}>
           <Route path="/patients/:id" element={<PatientDetailPage />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={['RADIOLOGIST', 'ADMIN']} />}>
+          <Route path="/radiology/upload" element={<RadiologyUploadPage />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={['RADIOLOGIST']} />}>
+          <Route path="/radiology/reports/new" element={<ReportDraftPage />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={['DOCTOR']} />}>
+          <Route path="/doctor/pending" element={<DoctorPendingPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

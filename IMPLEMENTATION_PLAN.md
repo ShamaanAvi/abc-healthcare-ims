@@ -87,7 +87,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 - [x] **7.2** Login page; admin dashboard (stat cards from `/patients/count`, `/staff/count`, `/billing/summary`).
 - [x] **7.3** Admin patients page (search, add modal, edit, delete with confirm) and staff page.
 - [x] **7.4** Patient detail + history timeline (used by doctor, radiologist, admin, patient).
-- [ ] **7.5** Radiologist upload page and report draft form; doctor pending-reports page with confirm (handles 409).
+- [x] **7.5** Radiologist upload page and report draft form; doctor pending-reports page with confirm (handles 409).
 - [ ] **7.6** Admin audit page. Patient `/me` redirect. Access-denied page.
 - [ ] **7.7** Dockerfile (node build → nginx), compose entry on 5173.
 
