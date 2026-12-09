@@ -17,10 +17,11 @@
 
 name: ims
 
-# JVM settings for every Java container. Sized so that all services fit in a
-# 2 GB Docker Desktop VM (larger heaps got containers killed by the VM's OOM
-# killer). Override with IMS_JVM_OPTS in .env on a machine with more memory.
-x-jvm-options: &jvm-options ${IMS_JVM_OPTS:--Xmx128m -Xss512k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:TieredStopAtLevel=1}
+# JVM settings for every Java container. Sized for a 4 GB Docker Desktop VM
+# (the whole stack uses about 2.8 GB when idle). On a 2 GB VM set
+# IMS_JVM_OPTS=-Xmx128m ... in .env (see .env.example), or the VM's OOM killer
+# stops containers.
+x-jvm-options: &jvm-options ${IMS_JVM_OPTS:--Xmx256m -Xss512k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:TieredStopAtLevel=1}
 
 # Environment shared by every Spring business service (merged with <<: *spring-service-env)
 x-spring-service-env: &spring-service-env

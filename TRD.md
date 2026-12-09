@@ -520,7 +520,7 @@ Run: `java -jar cli-client/target/cli-client.jar --api http://localhost:8080`.
 - Volumes: `pgdata`, `imagedata` (imaging-service `/data/images`), `./seed/images:/seed/images:ro`.
 - Expose only gateway (8080), eureka (8761), rabbit UI (15672), web (5173) to host by default; business service ports may be exposed for Swagger during development.
 
-- As implemented (Phase 5): every Java container gets its JVM options from the `x-jvm-options` anchor in `docker-compose.yml`: `-Xmx128m -Xss512k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:TieredStopAtLevel=1`, overridable with `IMS_JVM_OPTS` in `.env`. With the Dockerfile default (`-Xmx256m`) nine services did not fit in a 2 GB Docker Desktop VM: the VM's OOM killer stopped JVMs in a loop. With the smaller settings the whole stack runs in about 1.4 GB. The Dockerfiles keep `-Xmx256m` for use outside compose.
+- As implemented (Phase 5): every Java container gets its JVM options from the `x-jvm-options` anchor in `docker-compose.yml`: `-Xmx128m -Xss512k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:TieredStopAtLevel=1`, overridable with `IMS_JVM_OPTS` in `.env`. With the Dockerfile default (`-Xmx256m`) nine services did not fit in a 2 GB Docker Desktop VM: the VM's OOM killer stopped JVMs in a loop. With the smaller settings the whole stack runs in about 1.4 GB. The Dockerfiles keep `-Xmx256m` for use outside compose. As implemented (Phase 6): the Docker Desktop VM was raised to 4 GB and the compose default heap to `-Xmx256m` (other options unchanged; the stack then uses about 2.8 GB idle); the 2 GB settings are kept in `.env.example` as `IMS_JVM_OPTS`.
 
 ## 15. Testing
 
