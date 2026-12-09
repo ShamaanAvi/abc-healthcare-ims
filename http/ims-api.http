@@ -1,0 +1,42 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : http
+#  File       : ims-api.http
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : Runnable request collection (VS Code REST Client / IntelliJ
+#               HTTP Client) for every endpoint, all through the gateway.
+#               Grows with each phase; run top to bottom for the demo flow.
+#  Design ref : CWK1 Table 12 (endpoints), TRD Section 7 and 15
+#  Traces to  : FR14, S-1
+# ============================================================================
+
+@gateway = http://localhost:8080
+@eureka = http://localhost:8761
+
+### ---------------------------------------------------------------------------
+### Phase 1: platform (gateway + registry)
+### ---------------------------------------------------------------------------
+
+### Gateway health (public)
+GET {{gateway}}/actuator/health
+
+### Gateway route table: 8 routes, one per business service (TRD 7.2)
+GET {{gateway}}/actuator/gateway/routes
+
+### Eureka registry as JSON: API-GATEWAY should be listed
+GET {{eureka}}/eureka/apps
+Accept: application/json
+
+### FR4: no token -> 401 ApiError JSON from the gateway
+GET {{gateway}}/api/patients
+
+### FR4: forged token -> 401 "Token is invalid"
+GET {{gateway}}/api/patients
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.forged
+
+### CORS pre-flight from the web client origin -> 200 with Access-Control-Allow-Origin
+OPTIONS {{gateway}}/api/patients
+Origin: http://localhost:5173
+Access-Control-Request-Method: GET
+Access-Control-Request-Headers: Authorization

@@ -4,10 +4,9 @@
 #  File       : docker-compose.yml
 #  Author     : Shaamil
 #  Created    : 2026-12-09
-#  Purpose    : One-command start of the whole system. Phase 0 contains the
-#               shared infrastructure only (PostgreSQL with eight databases,
-#               RabbitMQ with management UI). Spring services and the web
-#               client are added phase by phase.
+#  Purpose    : One-command start of the whole system: PostgreSQL (eight
+#               databases), RabbitMQ, the Eureka registry and the API gateway.
+#               Business services and the web client are added phase by phase.
 #  Design ref : CWK1 Fig. 2 and AWS deployment view, TRD Section 14, ADR-P3
 #  Traces to  : NFR9, S-2, S-3
 # ============================================================================
@@ -58,6 +57,49 @@ services:
       timeout: 10s
       retries: 12
       start_period: 20s
+    restart: unless-stopped
+
+  # ---- platform services ----------------------------------------------------
+
+  discovery-server:
+    build:
+      context: .
+      dockerfile: discovery-server/Dockerfile
+    image: ims/discovery-server
+    container_name: ims-discovery-server
+    environment:
+      EUREKA_HOSTNAME: discovery-server
+    ports:
+      - "8761:8761"                   # Eureka dashboard
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    image: ims/api-gateway
+    container_name: ims-api-gateway
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+    ports:
+      - "8080:8080"                   # single entry point for both clients
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
     restart: unless-stopped
 
 volumes:

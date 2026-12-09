@@ -1,0 +1,84 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : api-gateway
+#  File       : application.yml
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : Gateway routes (no path rewriting; services expose /api/...
+#               themselves), 50 MB request limit for image upload, CORS for
+#               the web client, Eureka registration and JWT secret.
+#  Design ref : TRD 7.2 (route table), TRD 6 (CORS), CWK1 Fig. 2
+#  Traces to  : FR4, FR5, FR14, S-3
+# ============================================================================
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: auth
+              uri: lb://auth-service
+              predicates: [ "Path=/api/auth/**" ]
+            - id: patients
+              uri: lb://patient-service
+              predicates: [ "Path=/api/patients/**" ]
+            - id: staff
+              uri: lb://staff-service
+              predicates: [ "Path=/api/staff/**" ]
+            - id: images
+              uri: lb://imaging-service
+              predicates: [ "Path=/api/images/**" ]
+            - id: workflow
+              uri: lb://workflow-service
+              predicates: [ "Path=/api/workflow/**" ]
+            - id: reports
+              uri: lb://diagnosis-service
+              predicates: [ "Path=/api/reports/**" ]
+            - id: billing
+              uri: lb://billing-service
+              predicates: [ "Path=/api/billing/**" ]
+            - id: audit
+              uri: lb://audit-service
+              predicates: [ "Path=/api/audit/**" ]
+          default-filters:
+            - name: RequestSize            # image upload limit (FR5)
+              args:
+                maxSize: 50MB
+          globalcors:
+            cors-configurations:
+              "[/**]":
+                allowed-origins: "${CORS_ALLOWED_ORIGINS:http://localhost:5173}"
+                allowed-methods: [ GET, POST, PUT, DELETE, OPTIONS ]
+                allowed-headers: [ Authorization, Content-Type, X-Correlation-Id ]
+                exposed-headers: [ X-Correlation-Id ]
+                max-age: 3600
+    loadbalancer:
+      cache:
+        ttl: 5s                            # pick up new/stopped instances quickly in demos
+
+ims:
+  jwt:
+    secret: ${JWT_SECRET}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    gateway:
+      access: read-only                    # GET /actuator/gateway/routes (TRD 16)

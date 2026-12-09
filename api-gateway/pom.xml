@@ -6,10 +6,10 @@
    File       : pom.xml
    Author     : Shaamil
    Created    : 2026-12-09
-   Purpose    : Module POM (Phase 0 skeleton). Spring Cloud Gateway entry point with JWT validation (port 8080).
-                Dependencies and build plugins are added when the module is
-                implemented (see IMPLEMENTATION_PLAN.md).
-   Design ref : CWK1 Fig. 2, TRD 7.2
+   Purpose    : Single entry point for both clients. Spring Cloud Gateway
+                (reactive) routes /api/** to services found in Eureka and
+                rejects requests without a valid JWT.
+   Design ref : CWK1 Fig. 2 (API gateway), TRD 7.2
    Traces to  : FR4, FR14, S-3
   ============================================================================
 -->
@@ -29,4 +29,50 @@
 
     <name>api-gateway</name>
     <description>Spring Cloud Gateway entry point with JWT validation (port 8080).</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- Production-grade cache for load-balancer instance lists (avoids default-cache warning) -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+        <!-- Shared component: JwtService, ApiError, CorrelationId (servlet parts stay inactive) -->
+        <dependency>
+            <groupId>uk.ac.kingston.ims</groupId>
+            <artifactId>ims-common</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.projectreactor</groupId>
+            <artifactId>reactor-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>
