@@ -1,0 +1,35 @@
+flowchart TB
+  U["Users: staff, patients<br/>web &amp; CLI clients"] --> R53["Route 53"] --> CF["CloudFront + AWS WAF"]
+  CF --> S3W[("S3: React static site")]
+  CF --> ALB
+  ONP["On-premises LAN<br/>legacy IMS + PACS"] == "Site-to-Site VPN /<br/>Direct Connect" ==> TGW["Transit Gateway"]
+  subgraph REG["AWS Region eu-west-2 (London)"]
+    COG["Amazon Cognito<br/>user pools + MFA"]
+    subgraph VPC["VPC (2 Availability Zones)"]
+      ALB["Application Load Balancer"]
+      subgraph APP["Private app subnets: Amazon ECS on AWS Fargate"]
+        GWS["api-gateway"]
+        SVCS["auth · patient · staff · imaging<br/>workflow · diagnosis · billing · audit"]
+      end
+      subgraph DATA["Private data subnets"]
+        RDS[("Amazon RDS for PostgreSQL<br/>Multi-AZ, one DB per service")]
+        MQ{{"Amazon MQ for RabbitMQ"}}
+      end
+    end
+    S3I[("Amazon S3: image objects<br/>SSE-KMS, versioning, lifecycle")]
+    AHI[("AWS HealthImaging<br/>DICOM data store")]
+    SEC["KMS · Secrets Manager · IAM"]
+    OBS["CloudWatch · X-Ray · CloudTrail · GuardDuty"]
+    DMS["AWS DMS + DataSync<br/>(migration only)"]
+  end
+  TGW --> VPC
+  ALB --> GWS --> SVCS
+  GWS -. token validation .-> COG
+  SVCS --> RDS
+  SVCS --> MQ
+  SVCS --> S3I
+  S3I -. import jobs .-> AHI
+  SVCS -.-> SEC
+  SVCS -.-> OBS
+  ONP -. replicate DB .-> DMS --> RDS
+  ONP -. copy image archive .-> DMS --> S3I

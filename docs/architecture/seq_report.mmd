@@ -1,0 +1,30 @@
+sequenceDiagram
+  actor R as Radiologist
+  actor D as Doctor
+  participant G as API Gateway
+  participant DX as Diagnosis Service
+  participant B as RabbitMQ
+  participant WF as Workflow Service
+  participant BL as Billing Service
+  R->>G: POST /api/reports {imageId, findings, diagnosis}
+  G->>DX: Forward (role RADIOLOGIST)
+  DX->>DX: Create DiagnosticReport(status=DRAFT)
+  DX-)B: publish ReportDraftedEvent
+  DX-->>R: 201 Created {reportId}
+  B-)WF: ReportDraftedEvent
+  WF->>WF: Record WorkflowTask(IMAGE_REVIEW)
+  WF-)B: TaskRecordedEvent
+  B-)BL: Charge for IMAGE_REVIEW
+  D->>G: PUT /api/reports/{id}/confirm
+  G->>DX: Forward (role DOCTOR)
+  alt report is DRAFT
+    DX->>DX: report.confirm(doctorId) status=CONFIRMED
+    DX-)B: publish ReportConfirmedEvent
+    DX-->>D: 200 OK
+    B-)WF: ReportConfirmedEvent
+    WF->>WF: Record WorkflowTask(REPORT_CONFIRMATION)
+    WF-)B: TaskRecordedEvent
+    B-)BL: Charge for REPORT_CONFIRMATION
+  else already CONFIRMED
+    DX-->>D: 409 Conflict
+  end

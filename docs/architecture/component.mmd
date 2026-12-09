@@ -1,0 +1,49 @@
+flowchart TB
+  subgraph CL["Presentation tier (multiple clients / GUIs)"]
+    WEB["«component»<br/>React Web Client<br/>(staff &amp; patient portals)"]
+    CLI["«component»<br/>Admin CLI Client<br/>(Java)"]
+  end
+  GW["«component»<br/>API Gateway<br/>routing · JWT validation · rate limiting"]
+  REG["«component»<br/>Service Registry<br/>(Eureka)"]
+  subgraph SV["Business services tier (each service owns its data)"]
+    AUTH["«service»<br/>Auth Service<br/>IAuthAPI"]
+    PAT["«service»<br/>Patient Service<br/>IPatientAPI · IHistoryAPI"]
+    STF["«service»<br/>Staff Service<br/>IStaffAPI"]
+    IMG["«service»<br/>Imaging Service<br/>IImageAPI"]
+    WF["«service»<br/>Workflow Service<br/>IWorkflowAPI"]
+    DX["«service»<br/>Diagnosis Service<br/>IReportAPI"]
+    BILL["«service»<br/>Billing Service<br/>IBillingAPI"]
+    AUD["«service»<br/>Audit Service<br/>IAuditAPI"]
+  end
+  BUS{{"«connector»<br/>Message Broker (RabbitMQ)<br/>ims.events topic exchange"}}
+  subgraph DT["Data tier (database-per-service)"]
+    D1[("auth_db")]
+    D2[("patient_db")]
+    D3[("staff_db")]
+    D4[("imaging_db")]
+    OBJ[("Object store<br/>image files")]
+    D5[("workflow_db")]
+    D6[("diagnosis_db")]
+    D7[("billing_db")]
+    D8[("audit_db")]
+  end
+  WEB -- "HTTPS / REST + JSON" --> GW
+  CLI -- "HTTPS / REST + JSON" --> GW
+  GW --> AUTH & PAT & STF & IMG & WF & DX & BILL & AUD
+  GW -. discover .-> REG
+  PAT -- "sync REST (history composition)" --> WF & DX & BILL
+  IMG -- publish ImageUploaded --> BUS
+  DX -- publish ReportDrafted / ReportConfirmed --> BUS
+  BUS -- consume --> WF
+  WF -- publish TaskRecorded --> BUS
+  BUS -- consume --> BILL
+  BUS -- consume AuditEvent --> AUD
+  AUTH --- D1
+  PAT --- D2
+  STF --- D3
+  IMG --- D4
+  IMG --- OBJ
+  WF --- D5
+  DX --- D6
+  BILL --- D7
+  AUD --- D8

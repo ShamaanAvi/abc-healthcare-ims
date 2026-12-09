@@ -1,0 +1,9 @@
+flowchart LR
+  subgraph SVC["Inside each microservice (layered / ports and adapters)"]
+    direction LR
+    C["Controller<br/>(REST API, DTOs, validation)"] --> S["Service<br/>(business rules, transactions)"]
+    S --> P["Repository interface<br/>(Spring Data JPA)"]
+    S --> E["Event publisher / listener<br/>(AMQP adapter)"]
+    S --> X["HTTP client interfaces<br/>(other services)"]
+    P --> DB[("Own PostgreSQL schema")]
+  end

@@ -1,0 +1,25 @@
+sequenceDiagram
+  actor P as Patient or Doctor
+  participant C as Client (Web or CLI)
+  participant G as API Gateway
+  participant PS as Patient Service
+  participant WF as Workflow Service
+  participant DX as Diagnosis Service
+  participant BL as Billing Service
+  P->>C: Open patient history
+  C->>G: GET /api/patients/{id}/history (JWT)
+  G->>PS: Forward with user id and role headers
+  PS->>PS: Authorise (patient may only read own record)
+  par fan-out
+    PS->>WF: GET /workflow/tasks?patientId={id}&sort=timestamp
+    WF-->>PS: tasks ordered by date
+  and
+    PS->>DX: GET /reports?patientId={id}
+    DX-->>PS: diagnostic reports
+  and
+    PS->>BL: GET /billing/patients/{id}
+    BL-->>PS: charges and total cost
+  end
+  PS->>PS: Merge into PatientHistoryDto (date ordered)
+  PS-->>C: 200 OK history + total cost
+  C-->>P: Render timeline

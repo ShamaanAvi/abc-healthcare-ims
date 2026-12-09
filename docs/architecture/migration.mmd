@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph R1[" "]
+    direction LR
+    A["<b>Phase 0: Assess</b><br/>Portfolio discovery<br/>DPIA &amp; DSPT gap analysis<br/>7 Rs per workload<br/>TCO business case"]
+    B["<b>Phase 1: Mobilise</b><br/>Landing zone (Control Tower)<br/>VPN / Direct Connect<br/>Cognito, KMS, CI/CD<br/>Pilot: Auth + Staff services"]
+    C["<b>Phase 2: Wave 1</b><br/>Rehost image archive to S3<br/>(DataSync)<br/>Imaging Service live<br/>Strangler facade at gateway"]
+    A --> B --> C
+  end
+  subgraph R2[" "]
+    direction LR
+    D["<b>Phase 3: Wave 2</b><br/>Refactor Patient, Workflow,<br/>Diagnosis services<br/>DMS CDC replication<br/>Parallel run &amp; reconciliation"]
+    E["<b>Phase 4: Wave 3</b><br/>Billing cut-over at<br/>month end<br/>Retire legacy modules<br/>Decommission LAN servers"]
+    F["<b>Phase 5: Optimise</b><br/>Right-size, Savings Plans<br/>S3 lifecycle tiers<br/>Well-Architected review<br/>HealthImaging adoption"]
+    D --> E --> F
+  end
+  C --> D
+  style R1 fill:#ffffff,stroke:#ffffff
+  style R2 fill:#ffffff,stroke:#ffffff

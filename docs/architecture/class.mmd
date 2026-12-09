@@ -1,0 +1,148 @@
+classDiagram
+  direction TB
+  class Person {
+    <<abstract>>
+    -Long id
+    -String fullName
+    -Address address
+    -LocalDate dateOfBirth
+    -String email
+    -String phone
+    -Instant createdAt
+    +getDisplayName() String
+  }
+  class Address {
+    <<value object>>
+    -String line1
+    -String city
+    -String postcode
+    -String country
+  }
+  class Patient {
+    -String nhsNumber
+    -List~String~ conditions
+    -PatientStatus status
+    +addCondition(String)
+  }
+  class MedicalStaff {
+    <<abstract>>
+    -String registrationNumber
+    -String department
+    +canConfirmReports()* boolean
+  }
+  class Doctor {
+    -String specialty
+    +canConfirmReports() boolean
+  }
+  class Radiologist {
+    -String subSpecialty
+    +canConfirmReports() boolean
+  }
+  class UserAccount {
+    -Long id
+    -String username
+    -String passwordHash
+    -Role role : ADMIN, DOCTOR, RADIOLOGIST, PATIENT
+    -Long personId
+  }
+  class MedicalImage {
+    -UUID id
+    -Long patientId
+    -ImageModality modality
+    -DiseaseCategory diseaseCategory
+    -String bodyPart
+    -String storageKey
+    -Long uploadedBy
+    -Instant uploadedAt
+  }
+  class ImageModality {
+    <<enumeration>>
+    MRI
+    CT
+    XRAY
+  }
+  class DiseaseCategory {
+    <<enumeration>>
+    LUNG_CANCER
+    BRAIN_CANCER
+    BREAST_CANCER
+    FRACTURE
+    OTHER
+  }
+  class WorkflowTask {
+    -Long id
+    -Long patientId
+    -UUID imageId
+    -TaskType taskType
+    -ImageModality modality
+    -Long performedBy
+    -Instant timestamp
+  }
+  class TaskType {
+    <<enumeration>>
+    IMAGE_UPLOAD
+    IMAGE_REVIEW
+    REPORT_CONFIRMATION
+    CONSULTATION
+  }
+  class DiagnosticReport {
+    -Long id
+    -Long patientId
+    -UUID imageId
+    -Long radiologistId
+    -String findings
+    -String diagnosis
+    -ReportStatus status
+    -Long confirmedBy
+    -Instant confirmedAt
+    +confirm(Long doctorId)
+  }
+  class Charge {
+    -Long id
+    -Long patientId
+    -Long taskId
+    -BigDecimal amount
+    -Instant createdAt
+  }
+  class PatientAccount {
+    -Long patientId
+    -List~Charge~ charges
+    +getTotalCost() BigDecimal
+  }
+  class PricingStrategy {
+    <<interface>>
+    +calculate(TaskType) BigDecimal
+  }
+  class XRayPricing
+  class CtPricing
+  class MriPricing
+  class ImageStorage {
+    <<interface>>
+    +store(key, bytes) String
+    +load(key) byte[]
+    +delete(key)
+  }
+  class LocalImageStorage
+  class S3ImageStorage
+
+  Person <|-- Patient
+  Person <|-- MedicalStaff
+  MedicalStaff <|-- Doctor
+  MedicalStaff <|-- Radiologist
+  Person *-- Address
+  UserAccount ..> Person : personId
+  Patient "1" -- "0..*" MedicalImage
+  MedicalImage --> ImageModality
+  MedicalImage --> DiseaseCategory
+  MedicalImage "1" -- "0..*" WorkflowTask : time-stamped tasks
+  WorkflowTask --> TaskType
+  MedicalImage "1" -- "0..*" DiagnosticReport
+  Radiologist "1" -- "0..*" DiagnosticReport : drafts
+  Doctor "1" -- "0..*" DiagnosticReport : confirms
+  PatientAccount "1" o-- "0..*" Charge
+  Charge "1" -- "1" WorkflowTask
+  PricingStrategy <|.. XRayPricing
+  PricingStrategy <|.. CtPricing
+  PricingStrategy <|.. MriPricing
+  ImageStorage <|.. LocalImageStorage
+  ImageStorage <|.. S3ImageStorage

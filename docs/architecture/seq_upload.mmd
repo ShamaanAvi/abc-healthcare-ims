@@ -1,0 +1,27 @@
+sequenceDiagram
+  actor R as Radiologist
+  participant W as React Web Client
+  participant G as API Gateway
+  participant I as Imaging Service
+  participant S as Object Store
+  participant B as RabbitMQ
+  participant WF as Workflow Service
+  participant BL as Billing Service
+  R->>W: Select patient, file, modality, disease category
+  W->>G: POST /api/images (multipart, Bearer JWT)
+  G->>G: Validate JWT, check role RADIOLOGIST or ADMIN
+  G->>I: Forward request
+  I->>I: Validate patient exists (GET /patients/{id})
+  I->>S: store(storageKey, bytes)
+  S-->>I: stored
+  I->>I: Save MedicalImage metadata
+  I-)B: publish ImageUploadedEvent
+  I-->>G: 201 Created {imageId}
+  G-->>W: 201 Created
+  W-->>R: Upload confirmed
+  B-)WF: ImageUploadedEvent
+  WF->>WF: Record WorkflowTask(IMAGE_UPLOAD, timestamp)
+  WF-)B: publish TaskRecordedEvent
+  B-)BL: TaskRecordedEvent
+  BL->>BL: PricingStrategy(modality).calculate(taskType)
+  BL->>BL: Save Charge, update PatientAccount total

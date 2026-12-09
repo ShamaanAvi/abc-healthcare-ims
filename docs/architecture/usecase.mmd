@@ -1,0 +1,26 @@
+flowchart LR
+  ADM(["👤 Administrator"])
+  RAD(["👤 Radiologist"])
+  DOC(["👤 Doctor"])
+  PAT(["👤 Patient"])
+  subgraph IMS["ABC Healthcare Image Management System"]
+    UC1(["UC1 Manage patient accounts<br/>(add / update / delete)"])
+    UC2(["UC2 Manage staff accounts<br/>(add / update / delete)"])
+    UC3(["UC3 Upload &amp; classify image<br/>(MRI / CT / X-ray, disease)"])
+    UC4(["UC4 Review image &amp;<br/>draft diagnostic report"])
+    UC5(["UC5 Confirm diagnostic report"])
+    UC6(["UC6 View patient history<br/>(date-ordered tasks)"])
+    UC7(["UC7 View patient cost<br/>&amp; total cost"])
+    UC8(["UC8 Query statistics<br/>(no. of patients, total cost)"])
+    UC9(["UC9 Authenticate<br/>(role-based login)"])
+    UC10(["UC10 Record workflow task<br/>(time-stamped)"])
+  end
+  ADM --- UC1 & UC2 & UC8 & UC3
+  RAD --- UC3 & UC4 & UC6
+  DOC --- UC5 & UC6
+  PAT --- UC6 & UC7
+  UC3 -. include .-> UC10
+  UC4 -. include .-> UC10
+  UC5 -. include .-> UC10
+  UC1 -. include .-> UC9
+  UC6 -. include .-> UC9
