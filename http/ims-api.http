@@ -459,3 +459,19 @@ Authorization: Bearer {{paulToken}}
 ### FR4: another patient's history -> 403 and AuditEvent(DENIED)
 GET {{gateway}}/api/patients/100001/history
 Authorization: Bearer {{paulToken}}
+
+### FR15: audit log, newest first (ADMIN only; READ, CREATE, UPDATE, DELETE, DENIED, LOGIN from every service)
+GET {{gateway}}/api/audit?page=0&size=50
+Authorization: Bearer {{adminToken}}
+
+### FR15: refused accesses only, e.g. the DENIED event from the request above
+GET {{gateway}}/api/audit?action=DENIED
+Authorization: Bearer {{adminToken}}
+
+### FR15: one patient's READ events within a date range (to is inclusive)
+GET {{gateway}}/api/audit?patientId=100000&action=READ&from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{adminToken}}
+
+### FR15: non-admin -> 403
+GET {{gateway}}/api/audit
+Authorization: Bearer {{danaToken}}

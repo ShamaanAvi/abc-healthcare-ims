@@ -419,6 +419,8 @@ Entity `AuditRecord` (all `AuditEvent` fields; append-only: no update/delete end
 |---|---|---|
 | GET | `/api/audit?patientId=&action=&from=&to=` | ADMIN, newest first, paged |
 
+As implemented (Phase 6): `AuditRecord` is a Hibernate `@Immutable` entity whose columns are all `updatable = false`; `AuditRecordRepository` extends `Repository` and exposes only `save`, `existsByEventId` and the filtered `search`. Each record also keeps `receivedAt`. `event_id` is unique, so a redelivered event is stored once (checked first, and a unique-key clash from a concurrent copy is treated as a duplicate). An event with an unknown action or a missing required field is rejected with `AmqpRejectAndDontRequeueException` and goes straight to `audit.dlq`; other failures are retried 3 times first (TRD 9). `from` and `to` are ISO dates (UTC); `to` is inclusive. Results are sorted by `occurredAt` then `id`, newest first; default page size 50, maximum 200. Only patient-ownership refusals produce `DENIED` records; a 403 caused by role checks (`@PreAuthorize`) is not audited in the prototype. Events published before `audit.q` existed (Phases 1 to 5) were dropped by the broker and are not in the log.
+
 ## 8. HTTP interface clients (Boot 4 HTTP Service Clients)
 
 ```java
