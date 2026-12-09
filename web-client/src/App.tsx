@@ -16,6 +16,8 @@ import { Route, Routes } from 'react-router';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { Layout } from './components/Layout';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminPatientsPage } from './pages/AdminPatientsPage';
+import { AdminStaffPage } from './pages/AdminStaffPage';
 import { HomeRedirect } from './pages/HomeRedirect';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -29,6 +31,8 @@ export function App() {
       <Route element={<Layout />}>
         <Route element={<ProtectedRoute roles={['ADMIN']} />}>
           <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/admin/patients" element={<AdminPatientsPage />} />
+          <Route path="/admin/staff" element={<AdminStaffPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
