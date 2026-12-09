@@ -20,3 +20,10 @@ CWK1 diagrams referenced below are in `docs/architecture/` (for example `class.p
 | NFR-Q2 | TRD 11 | api-gateway | `ApiErrorWriter`, `GatewayErrorHandler` | `ApiError` for no route (404), service not registered (503), unreachable (502), timeout (504) | `ApiGatewayApplicationTest` |
 | FR5 | TRD 7.2 | api-gateway | `RequestSize` default filter (50 MB) | upload size limit at the edge | (Phase 4) |
 | S-3, NFR5 | CWK1 Fig. 2 (service registry), TRD 7.1 | discovery-server | `DiscoveryServerApplication` | Eureka dashboard :8761 | Gate 1 (manual: `API-GATEWAY` registered) |
+| FR4, NFR1 | CWK1 Fig. 3 (`UserAccount`), TRD 7.3 | auth-service | `UserAccount`, `Role`, `UserAccountRepository` | table `user_account` in `auth_db` (BCrypt hash, unique username and personId) | `UserAccountTest` |
+| FR4, NFR1 | CWK1 Fig. 2 (IAuthAPI), ADR-P2 | auth-service | `TokenIssuer`, `IssuedToken`, `AuthConfig` (`BCryptPasswordEncoder`) | HS256 JWT, 60-minute expiry, claims `sub, username, role, personId` | `TokenIssuerTest` |
+| FR4, FR15 | CWK1 Fig. 2 (IAuthAPI), Table 12 | auth-service | `AuthController`, `AuthService` (interface), `AuthServiceImpl`, `AuthenticationResult`, `LoginRequest`, `LoginResponse` | `POST /api/auth/login` (public), `GET /api/auth/me`; `AuditEvent(LOGIN)` SUCCESS / FAILURE / DENIED | `AuthServiceImplTest`, `AuthApiIntegrationTest` |
+| FR1, FR2, FR3 | TRD 7.3 (internal endpoints) | auth-service | `InternalUserController`, `CreateUserRequest`, `UserAccountResponse`, `UserAccountMapper` | `POST /internal/users` (201/409/400/403), `PUT /internal/users/person/{personId}/disable` (204/404) | `AuthServiceImplTest`, `AuthApiIntegrationTest` |
+| FR4, S-2 | PRD Section 9 (seed data) | auth-service | `SeedUsersRunner` | 6 demo accounts with fixed personIds 100000-100002, 500000-500001 | `AuthApiIntegrationTest.seed_createsSixDemoAccounts` |
+| FR4, C-7 | TRD 11 | ims-common | `UnauthorizedException` | 401 `ApiError` for failed logins | `AuthApiIntegrationTest` |
+| NFR7 | TRD 2 (springdoc) | ims-common | `ImsOpenApiAutoConfiguration` | `/swagger-ui.html` with "Bearer JWT" Authorize button | (manual: Swagger UI on :8081) |

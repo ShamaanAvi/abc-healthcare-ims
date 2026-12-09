@@ -151,6 +151,8 @@ Supporting classes added during Phase 1 (helpers around the contracts above; no 
 | `audit.PatientAccessGuard` | `checkAccess(patientId, resourceType, resourceId)`: ownership rule + `AuditEvent(DENIED)` + `ForbiddenException`, used by every service with patient data |
 | `error.ImsException` (abstract) | base of the business exceptions |
 | `error.DownstreamServiceException` | 502 when another IMS service fails (e.g. patient compensation) |
+| `error.UnauthorizedException` | 401 for failed logins ("Invalid username or password", "Account is disabled"); added in Phase 2 |
+| `config.ImsOpenApiAutoConfiguration` | OpenAPI title + "Bearer JWT" security scheme for Swagger UI in every service (active only when springdoc is present); added in Phase 2 |
 | `web.CorrelationId`, `web.CorrelationIdFilter` | `X-Correlation-Id` header / MDC key; servlet filter binding it to logs |
 | `config.ImsJwtAutoConfiguration`, `ImsWebAutoConfiguration`, `ImsSecurityAutoConfiguration`, `ImsAuditAutoConfiguration` | the auto-configurations listed in the imports file, each gated on its classes so the reactive gateway only gets `JwtService` |
 
@@ -205,6 +207,14 @@ Entity `UserAccount`: `id Long (identity)`, `username String unique`, `passwordH
 | PUT | `/internal/users/person/{personId}/disable` | ADMIN | disables login for that person |
 
 Classes: `AuthController`, `InternalUserController`, `AuthService` (interface) / `AuthServiceImpl`, `UserAccountRepository`, `TokenIssuer`, `SeedUsersRunner`.
+
+As implemented (Phase 2):
+- Supporting classes: `domain.Role` (`requiresPersonId()`: every role except ADMIN), `service.IssuedToken(token, expiresAt)`, `service.AuthenticationResult(account, token)` (keeps the service layer free of web DTOs), `config.AuthConfig` (`BCryptPasswordEncoder` strength 10, `Clock`), `api.UserAccountMapper`, DTO records `LoginRequest`, `LoginResponse`, `CreateUserRequest`, `UserAccountResponse` (never contains the hash). `SeedUsersRunner` lives in package `seed`, guarded by `ims.seed.enabled`.
+- `UserAccount` is encapsulated: `create(...)` factory (enforces the personId rule, 400 otherwise), `disable()`, no setters. `personId` is unique (one login per person).
+- `TokenIssuer` pins `HS256` explicitly (jjwt would otherwise choose HS384/512 for secrets of 48+ bytes).
+- Login: unknown user and wrong password give the same 401 message (no username probing); a disabled account gives 401 "Account is disabled" only after the correct password. Each attempt publishes `AuditEvent(LOGIN)` with outcome `SUCCESS`, `FAILURE` or `DENIED`; the typed username is never recorded or logged.
+- `POST /internal/users` validates username (3 to 50 of `[A-Za-z0-9._-]`), password (8 to 72 chars) and role; 409 for a taken username or a person who already has a login. `PUT /internal/users/person/{personId}/disable` returns 204 (idempotent) or 404. Both publish `AuditEvent` (CREATE / UPDATE) after commit.
+- `/internal/**` is not routed by the gateway (404 there); it is reached service-to-service only.
 
 ### 7.4 patient-service (8082, db `patient_db`)
 
@@ -385,7 +395,7 @@ All errors: `{"timestamp":"...","status":404,"error":"Not Found","message":"Pati
 | Exception | Status |
 |---|---|
 | `ValidationException`, `MethodArgumentNotValidException` | 400 (include field errors) |
-| unauthenticated | 401 |
+| unauthenticated, `UnauthorizedException` | 401 |
 | `ForbiddenException`, `AccessDeniedException` | 403 |
 | `NotFoundException` | 404 |
 | `ConflictException` | 409 |
