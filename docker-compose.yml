@@ -259,6 +259,32 @@ services:
       start_period: 40s
     restart: unless-stopped
 
+  diagnosis-service:
+    build:
+      context: .
+      dockerfile: diagnosis-service/Dockerfile
+    image: ims/diagnosis-service
+    container_name: ims-diagnosis-service
+    environment:
+      <<: *spring-service-env
+      SEED_ENABLED: "true"
+    ports:
+      - "8086:8086"                   # dev only: Swagger UI at /swagger-ui.html
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
   # Optional S3-compatible storage for images (Phase 4.5):
   #   IMAGING_PROFILES=s3 docker compose --profile s3 up --build
   # MinIO no longer publishes public community images (minio/minio is gone from

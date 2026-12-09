@@ -360,6 +360,15 @@ public void revise(String findings, String diagnosis) { /* only when DRAFT, else
 | GET | `/api/reports/{id}` | staff; PATIENT(own) | |
 | GET | `/api/reports/pending` | DOCTOR | status DRAFT, oldest first |
 
+As implemented (Phase 5):
+- Packages: `domain` (`DiagnosticReport`, `ReportStatus`), `repository` (`DiagnosticReportRepository`), `client` (`ImagingClient`, `ImageSummaryResponse`), `messaging` (`ReportEventPublisher` interface, `RabbitReportEventPublisher`), `service` (`DiagnosisService` / `DiagnosisServiceImpl`), `api` (`ReportController`, `ReportMapper`, `ReportRequest`, `ReportRevisionRequest`, `ReportResponse`), `config` (`HttpClientsConfig`), `seed` (`SeedReportsRunner`).
+- `DiagnosticReport.confirm(Long doctorId)` and `revise(findings, diagnosis)` hold the state rules (409 "Report already confirmed"; a confirmed report cannot be revised). Overloads with a fixed time exist for the seed. A `@Version` column makes two simultaneous confirmations safe: the loser's optimistic-lock failure is turned into the same 409.
+- One report per image: `image_id` is unique; drafting a second report is 409.
+- `POST /api/reports` takes `patientId` and `modality` from `ImagingClient.getImage` (unknown image: 404; imaging-service failure: 502), never from the client. The radiologist ID is the caller's staff ID. `PUT /api/reports/{id}` is allowed only for the radiologist who drafted it (403 otherwise).
+- `GET /api/reports?patientId=&status=` returns a list, newest first. A PATIENT always gets their own CONFIRMED reports only (asking for DRAFT returns an empty list); `GET /api/reports/{id}` of their own draft is 404, of another patient's report 403 + DENIED.
+- Events: `ReportDraftedEvent` after the draft is saved, `ReportConfirmedEvent` after the confirm transaction commits (ADR-P4). A broker failure is logged and does not undo the report. Findings and diagnosis are never logged and are not in events.
+- Audit: CREATE (draft), UPDATE (revise, confirm), READ (patient lists and single reports), resource type `REPORT`.
+
 ### 7.9 billing-service (8087, db `billing_db`)
 
 Domain: `Charge` (`id`, `patientId`, `taskId Long unique` (idempotency), `taskType`, `modality`, `amount BigDecimal(10,2)`, `createdAt`). `PatientAccount` is a **read model built in the service layer**, not a table: `PatientAccount(patientId, List<Charge> charges)` with `getTotalCost()` summing amounts.

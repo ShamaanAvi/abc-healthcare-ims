@@ -1,0 +1,30 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : diagnosis-service (tests)
+#  File       : application-test.yml
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : Test profile: in-memory H2 (PostgreSQL mode) instead of the
+#               real database, Eureka off, RabbitMQ never contacted (publishers
+#               are mocked), fixed test JWT secret, seed on.
+#  Design ref : TRD Section 15
+#  Traces to  : NFR6
+# ============================================================================
+spring:
+  datasource:
+    url: jdbc:h2:mem:diagnosis_db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+eureka:
+  client:
+    enabled: false
+
+ims:
+  jwt:
+    secret: diagnosis-service-test-secret-0123456789-abcdef
+  seed:
+    enabled: true

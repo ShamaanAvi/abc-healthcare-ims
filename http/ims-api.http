@@ -381,3 +381,45 @@ Content-Type: application/json
 ### FR8: one task (staff)
 GET {{gateway}}/api/workflow/tasks/1
 Authorization: Bearer {{rajToken}}
+
+### FR9: radiologist drafts a report (patient and modality come from the image) -> 201, publishes report.drafted
+# @name newReport
+POST {{gateway}}/api/reports
+Authorization: Bearer {{rajToken}}
+Content-Type: application/json
+
+{"imageId": "{{newImageId}}", "findings": "Synthetic findings for the demo", "diagnosis": "Synthetic diagnosis"}
+
+###
+@newReportId = {{newReport.response.body.$.id}}
+
+### FR9: the author revises the draft
+PUT {{gateway}}/api/reports/{{newReportId}}
+Authorization: Bearer {{rajToken}}
+Content-Type: application/json
+
+{"findings": "Revised synthetic findings", "diagnosis": "Revised synthetic diagnosis"}
+
+### FR9: doctor's queue of drafts, oldest first
+GET {{gateway}}/api/reports/pending
+Authorization: Bearer {{danaToken}}
+
+### FR9: doctor confirms -> 200, publishes report.confirmed
+PUT {{gateway}}/api/reports/{{newReportId}}/confirm
+Authorization: Bearer {{danaToken}}
+
+### FR9: confirm again -> 409 "Report already confirmed"
+PUT {{gateway}}/api/reports/{{newReportId}}/confirm
+Authorization: Bearer {{danaToken}}
+
+### FR13: reports of a patient by status (staff)
+GET {{gateway}}/api/reports?patientId=100000&status=CONFIRMED
+Authorization: Bearer {{danaToken}}
+
+### FR4: a patient lists reports -> own CONFIRMED only (seed: the X-ray report)
+GET {{gateway}}/api/reports
+Authorization: Bearer {{paulToken}}
+
+### FR4: a patient opens their own draft (seed report 2) -> 404
+GET {{gateway}}/api/reports/2
+Authorization: Bearer {{paulToken}}
