@@ -1,0 +1,36 @@
+/*
+ * ============================================================================
+ *  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+ *  Module     : web-client
+ *  File       : tsconfig.app.json
+ *  Author     : Shaamil
+ *  Created    : 2026-12-09
+ *  Purpose    : Strict TypeScript settings for the browser app and tests.
+ *  Design ref : TRD Section 12, CLAUDE.md (strict mode, no any)
+ *  Traces to  : FR14
+ * ============================================================================
+ */
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "noImplicitOverride": true
+  },
+  "include": ["src"]
+}

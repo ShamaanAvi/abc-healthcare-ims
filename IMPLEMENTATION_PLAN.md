@@ -83,7 +83,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 
 ## Phase 7: Web client
 
-- [ ] **7.1** Vite React TS scaffold, Tailwind, router, `AuthContext`, axios instance with JWT + 401 handling, `ProtectedRoute`, role-aware navbar, toast component.
+- [x] **7.1** Vite React TS scaffold, Tailwind, router, `AuthContext`, axios instance with JWT + 401 handling, `ProtectedRoute`, role-aware navbar, toast component.
 - [ ] **7.2** Login page; admin dashboard (stat cards from `/patients/count`, `/staff/count`, `/billing/summary`).
 - [ ] **7.3** Admin patients page (search, add modal, edit, delete with confirm) and staff page.
 - [ ] **7.4** Patient detail + history timeline (used by doctor, radiologist, admin, patient).

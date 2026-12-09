@@ -1,0 +1,17 @@
+/*
+ * ============================================================================
+ *  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+ *  Module     : web-client
+ *  File       : tsconfig.json
+ *  Author     : Shaamil
+ *  Created    : 2026-12-09
+ *  Purpose    : Solution file: app code and build-tool code are checked
+ *               separately (tsconfig.app.json, tsconfig.node.json).
+ *  Design ref : TRD Section 12, CLAUDE.md (TypeScript strict)
+ *  Traces to  : FR14
+ * ============================================================================
+ */
+{
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}
