@@ -74,7 +74,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 
 ## Phase 6: History composition and audit
 
-- [ ] **6.1** patient-service clients: `WorkflowClient`, `DiagnosisClient`, `BillingClient`. `PatientHistoryService` with parallel calls, timeouts, merge, sort, `partial` flag. `PatientHistoryController`.
+- [x] **6.1** patient-service clients: `WorkflowClient`, `DiagnosisClient`, `BillingClient`. `PatientHistoryService` with parallel calls, timeouts, merge, sort, `partial` flag. `PatientHistoryController`.
 - [ ] **6.2** Tests: merge order asc/desc; partial result when billing client throws.
 - [ ] **6.3** audit-service: `AuditRecord` append-only, listener on `audit.#`, query endpoint with filters.
 - [ ] **6.4** Fill `docs/traceability.md` for all FRs (FR → class → endpoint → test).

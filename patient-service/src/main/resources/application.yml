@@ -6,11 +6,12 @@
 #  Created    : 2026-12-09
 #  Purpose    : patient-service settings: port 8082, own database patient_db,
 #               RabbitMQ for audit events, Eureka registration (also used to
-#               find auth-service), JWT secret, timeouts for the auth-service
-#               HTTP client and the synthetic demo seed.
+#               find the services it calls), JWT secret, timeouts for the HTTP
+#               clients (auth, workflow, diagnosis, billing), the history
+#               call timeout and the synthetic demo seed.
 #               Every value can be overridden by environment variables.
 #  Design ref : TRD 6, 7.4, 10 and 16
-#  Traces to  : FR1, FR2, FR4, NFR7, C-7
+#  Traces to  : FR1, FR2, FR4, FR12, NFR7, C-7
 # ============================================================================
 server:
   port: 8082
@@ -35,12 +36,23 @@ spring:
       auth-service:             # group name = Eureka service ID (load-balanced)
         connect-timeout: 2s
         read-timeout: 3s
+      workflow-service:         # history composition (TRD 7.4.1)
+        connect-timeout: 2s
+        read-timeout: 3s
+      diagnosis-service:
+        connect-timeout: 2s
+        read-timeout: 3s
+      billing-service:
+        connect-timeout: 2s
+        read-timeout: 3s
 
 ims:
   jwt:
     secret: ${JWT_SECRET}
   seed:
     enabled: ${SEED_ENABLED:true}
+  history:
+    call-timeout: 3s           # per downstream call (TRD 7.4.1)
 
 eureka:
   client:

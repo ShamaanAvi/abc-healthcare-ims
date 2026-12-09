@@ -443,3 +443,19 @@ Authorization: Bearer {{adminToken}}
 ### FR10: price list produced by the strategies (any role)
 GET {{gateway}}/api/billing/tariff
 Authorization: Bearer {{paulToken}}
+
+### ---------------------------------------------------------------------------
+### Phase 6: history composition and audit
+### ---------------------------------------------------------------------------
+
+### FR12: patient history, newest first: tasks with their charges, reports, total (API composition)
+GET {{gateway}}/api/patients/100000/history
+Authorization: Bearer {{danaToken}}
+
+### FR12: oldest first; a patient sees only their own confirmed reports
+GET {{gateway}}/api/patients/100000/history?order=asc
+Authorization: Bearer {{paulToken}}
+
+### FR4: another patient's history -> 403 and AuditEvent(DENIED)
+GET {{gateway}}/api/patients/100001/history
+Authorization: Bearer {{paulToken}}

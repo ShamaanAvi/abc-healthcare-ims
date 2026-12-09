@@ -243,7 +243,7 @@ As implemented (Phase 3):
 - Delete calls `AuthClient.disableUser` **before** `deactivate()`, so an auth outage changes nothing (502) instead of leaving an inactive patient with a working login. A 404 from auth (no login) is tolerated.
 - `GET /api/patients`: `q` matches a name fragment (any case) or, when all digits, an exact patient ID (FR13). `sort=field,dir` with field one of `id, fullName, createdAt, dateOfBirth` (default `createdAt,desc`); other fields give 400. `size` 1 to 100.
 - `GET /api/patients/{id}`: the ownership check runs before the lookup, so a patient cannot probe whether other IDs exist (always 403). READ is audited; UPDATE after commit; DELETE after the login is disabled.
-- `/history` is added in Phase 6.
+- `/history` is added in Phase 6 (see 7.4.1).
 
 #### 7.4.1 History composition (`PatientHistoryService`)
 
@@ -252,6 +252,13 @@ As implemented (Phase 3):
 3. Map each to `HistoryEntry(timestamp Instant, type String, description String, imageId UUID?, taskId Long?, reportId Long?, amount BigDecimal?)`.
 4. Merge into one `List<HistoryEntry>`, sort by timestamp (desc default, `order=asc` param).
 5. Return `PatientHistoryResponse(patient summary, entries, totalCost, partial boolean, warnings[])`. If billing is down, return entries with `partial=true` and a warning instead of failing (CWK1 Section 3.4 S5).
+
+As implemented (Phase 6):
+- Classes: `client` (`WorkflowClient`, `DiagnosisClient`, `BillingClient` with own copies of the response records `WorkflowTaskResponse`, `DiagnosticReportResponse`, `BillingAccountResponse`), `service` (`PatientHistoryService` / `PatientHistoryServiceImpl`, records `HistoryEntry`, `PatientHistory`), `api` (`PatientHistoryController`, `HistoryMapper`, `PatientHistoryResponse`, `PatientSummaryResponse`, `HistoryEntryResponse`). The three clients are registered as groups `workflow-service`, `diagnosis-service`, `billing-service` (2 s connect, 3 s read timeout).
+- Step 1 reuses `PatientService.getPatient` (ownership rule first, 404 for an unknown or inactive patient, READ audit), so no downstream call is made for a refused request.
+- Step 2 runs on a virtual-thread executor (`historyExecutor` bean). Each call carries the caller's `SecurityContext` and MDC to its worker thread, so `TokenRelay` forwards the caller's JWT and correlation ID and every service applies its own access rules (a PATIENT receives only their own confirmed reports). Each result is awaited for at most `ims.history.call-timeout` (3 s); the total wait is the slowest call, not the sum.
+- Step 3: a task becomes an entry whose `type` is the task type, with the amount charged for that task joined by `taskId`; a report becomes a `REPORT` entry at its confirmation time (or drafting time); a charge whose task is not in the timeline (workflow unavailable) becomes a `CHARGE` entry, so money is never hidden.
+- Step 5: any failed or slow source adds a warning and sets `partial=true`; `totalCost` is null when billing is unavailable. A RADIOLOGIST gets the history without charges (billing does not serve that role), so billing is not called and `totalCost` is null without a warning. The patient part of the response is a summary (ID, name, date of birth, status) without address, contact details or conditions.
 
 ### 7.5 staff-service (8083, db `staff_db`)
 
