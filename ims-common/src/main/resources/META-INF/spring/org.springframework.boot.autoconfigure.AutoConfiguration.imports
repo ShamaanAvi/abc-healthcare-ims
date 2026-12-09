@@ -17,3 +17,4 @@ uk.ac.kingston.ims.common.config.ImsSecurityAutoConfiguration
 uk.ac.kingston.ims.common.config.CommonRabbitConfig
 uk.ac.kingston.ims.common.config.ImsAuditAutoConfiguration
 uk.ac.kingston.ims.common.config.ImsOpenApiAutoConfiguration
+uk.ac.kingston.ims.common.config.ImsHttpClientAutoConfiguration
