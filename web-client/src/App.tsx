@@ -16,12 +16,15 @@ import { Route, Routes } from 'react-router';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { Layout } from './components/Layout';
 import { ROLES } from './types/common';
+import { AccessDeniedPage } from './pages/AccessDeniedPage';
+import { AdminAuditPage } from './pages/AdminAuditPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminPatientsPage } from './pages/AdminPatientsPage';
 import { AdminStaffPage } from './pages/AdminStaffPage';
 import { DoctorPendingPage } from './pages/DoctorPendingPage';
 import { HomeRedirect } from './pages/HomeRedirect';
 import { LoginPage } from './pages/LoginPage';
+import { MeRedirect } from './pages/MeRedirect';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PatientDetailPage } from './pages/PatientDetailPage';
 import { PatientSearchPage } from './pages/PatientSearchPage';
@@ -39,6 +42,7 @@ export function App() {
           <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/admin/patients" element={<AdminPatientsPage />} />
           <Route path="/admin/staff" element={<AdminStaffPage />} />
+          <Route path="/admin/audit" element={<AdminAuditPage />} />
         </Route>
         <Route element={<ProtectedRoute roles={['ADMIN', 'DOCTOR', 'RADIOLOGIST']} />}>
           <Route path="/patients" element={<PatientSearchPage />} />
@@ -54,6 +58,12 @@ export function App() {
         </Route>
         <Route element={<ProtectedRoute roles={['DOCTOR']} />}>
           <Route path="/doctor/pending" element={<DoctorPendingPage />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={['PATIENT']} />}>
+          <Route path="/me" element={<MeRedirect />} />
+        </Route>
+        <Route element={<ProtectedRoute roles={ROLES} />}>
+          <Route path="/access-denied" element={<AccessDeniedPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

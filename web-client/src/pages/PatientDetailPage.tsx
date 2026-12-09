@@ -63,7 +63,7 @@ export function PatientDetailPage() {
     return <ErrorBanner error={{ status: 400, error: 'Bad Request', message: `"${id}" is not a patient ID.` }} />;
   }
   if (error?.status === HTTP_FORBIDDEN) {
-    return <AccessDeniedNotice message={error.message} />;
+    return <AccessDeniedNotice message={error.message} recorded />; // refused by the server, which publishes AuditEvent(DENIED)
   }
 
   return (
