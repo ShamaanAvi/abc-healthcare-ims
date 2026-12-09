@@ -1,0 +1,66 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : staff-service
+#  File       : application.yml
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : staff-service settings: port 8083, own database staff_db,
+#               RabbitMQ for audit events, Eureka registration (also used to
+#               find auth-service), JWT secret, timeouts for the auth-service
+#               HTTP client and the synthetic demo seed.
+#               Every value can be overridden by environment variables.
+#  Design ref : TRD 6, 7.5, 10 and 16
+#  Traces to  : FR3, NFR7, C-7
+# ============================================================================
+server:
+  port: 8083
+
+spring:
+  application:
+    name: staff-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/staff_db
+    username: ${DB_USER:ims}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update          # prototype only; Flyway migrations are future work
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+  http:
+    serviceclient:
+      auth-service:             # group name = Eureka service ID (load-balanced)
+        connect-timeout: 2s
+        read-timeout: 3s
+
+ims:
+  jwt:
+    secret: ${JWT_SECRET}
+  seed:
+    enabled: ${SEED_ENABLED:true}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
