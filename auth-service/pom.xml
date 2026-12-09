@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ============================================================================
+   Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+   Module     : auth-service
+   File       : pom.xml
+   Author     : Shaamil
+   Created    : 2026-12-09
+   Purpose    : Module POM (Phase 0 skeleton). User accounts, login and JWT issuing (port 8081).
+                Dependencies and build plugins are added when the module is
+                implemented (see IMPLEMENTATION_PLAN.md).
+   Design ref : CWK1 Fig. 2 and 3 (UserAccount), TRD 7.3
+   Traces to  : FR4, NFR1
+  ============================================================================
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>uk.ac.kingston.ims</groupId>
+        <artifactId>ims-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>auth-service</artifactId>
+    <packaging>jar</packaging>
+
+    <name>auth-service</name>
+    <description>User accounts, login and JWT issuing (port 8081).</description>
+</project>

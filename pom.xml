@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ============================================================================
+   Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+   Module     : ims-parent (root aggregator)
+   File       : pom.xml
+   Author     : Shaamil
+   Created    : 2026-12-09
+   Purpose    : Parent POM for the multi-module build. Pins Java 21, the
+                Spring Boot 4 parent and the Spring Cloud 2025.1 BOM, manages
+                shared dependency versions and lists every backend module.
+   Design ref : CWK1 Fig. 2 (component diagram), TRD Section 2 and 3
+   Traces to  : NFR6, S-2, S-4
+  ============================================================================
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Versions verified on Maven Central / start.spring.io on 2026-12-09; see docs/adr/ADR-P1-framework-version.md -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.3</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>uk.ac.kingston.ims</groupId>
+    <artifactId>ims-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>ABC Healthcare IMS</name>
+    <description>Service-oriented Image Management System prototype (CI7250 CWK2)</description>
+
+    <modules>
+        <module>ims-common</module>
+        <module>discovery-server</module>
+        <module>api-gateway</module>
+        <module>auth-service</module>
+        <module>patient-service</module>
+        <module>staff-service</module>
+        <module>imaging-service</module>
+        <module>workflow-service</module>
+        <module>diagnosis-service</module>
+        <module>billing-service</module>
+        <module>audit-service</module>
+        <module>cli-client</module>
+    </modules>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <spring-cloud.version>2025.1.5</spring-cloud.version>
+        <springdoc.version>3.2.0</springdoc.version>
+        <jjwt.version>0.13.0</jjwt.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Shared component used by every service -->
+            <dependency>
+                <groupId>uk.ac.kingston.ims</groupId>
+                <artifactId>ims-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- OpenAPI / Swagger UI (NFR7) -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+
+            <!-- JWT (NFR1, TRD Section 6) -->
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

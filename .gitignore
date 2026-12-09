@@ -1,0 +1,51 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : repository root
+#  File       : .gitignore
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : Keeps build output, dependencies, secrets and uploaded image
+#               data out of version control.
+#  Design ref : TRD Section 3
+#  Traces to  : CLAUDE.md golden rule 9 (no secrets in git), NFR2
+# ============================================================================
+
+# Secrets (copy .env.example to .env locally)
+.env
+.env.*
+!.env.example
+
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+dependency-reduced-pom.xml
+
+# Node / web client
+node_modules/
+dist/
+web-client/.vite/
+*.tsbuildinfo
+npm-debug.log*
+
+# Uploaded or stored image data (never commit)
+/data/
+**/data/images/
+
+# IDEs and OS
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+
+# Logs and test output
+*.log
+logs/
+
+# Submission artefacts built locally
+*.zip
