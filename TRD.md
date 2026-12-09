@@ -137,6 +137,23 @@ Kept deliberately small, to avoid coupling services (justify in presentation).
 | `error.ApiError` (record) + `error.GlobalExceptionHandler` (`@RestControllerAdvice`) + `error.NotFoundException`, `ConflictException`, `ForbiddenException`, `ValidationException` | uniform error JSON |
 | `config.CommonRabbitConfig` | declares `TopicExchange ims.events`, `Jackson` JSON message converter |
 
+Supporting classes added during Phase 1 (helpers around the contracts above; no TRD name was changed):
+
+| Class / interface | Purpose |
+|---|---|
+| `events.AuditAction` (enum) | `READ, CREATE, UPDATE, DELETE, DENIED, LOGIN`; `AuditEvent.create(...)` stores its name in the `action` string |
+| `security.JwtClaims` | claim name constants (`username`, `role`, `personId`) shared by `TokenIssuer` and `JwtService` |
+| `security.JwtProperties` (record) | `ims.jwt.secret` (env `JWT_SECRET`), `ims.jwt.expiry` (default 60m) |
+| `security.InvalidTokenException` | thrown by `JwtService.parse`; always 401. `JwtService.validate` returns `Optional<AuthenticatedUser>` |
+| `security.JsonSecurityErrorHandler` | `AuthenticationEntryPoint` + `AccessDeniedHandler` writing 401/403 as `ApiError` |
+| `security.ImsSecurityConfigurer` | builds the base `SecurityFilterChain` (the "base SecurityFilterChain helper") |
+| `security.ImsSecurityProperties` (record) | `ims.security.public-paths`: extra paths a service opens without a token (e.g. login) |
+| `audit.PatientAccessGuard` | `checkAccess(patientId, resourceType, resourceId)`: ownership rule + `AuditEvent(DENIED)` + `ForbiddenException`, used by every service with patient data |
+| `error.ImsException` (abstract) | base of the business exceptions |
+| `error.DownstreamServiceException` | 502 when another IMS service fails (e.g. patient compensation) |
+| `web.CorrelationId`, `web.CorrelationIdFilter` | `X-Correlation-Id` header / MDC key; servlet filter binding it to logs |
+| `config.ImsJwtAutoConfiguration`, `ImsWebAutoConfiguration`, `ImsSecurityAutoConfiguration`, `ImsAuditAutoConfiguration` | the auto-configurations listed in the imports file, each gated on its classes so the reactive gateway only gets `JwtService` |
+
 Auto-configuration: expose via `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` so services just add the dependency.
 
 ## 6. Security design
@@ -173,6 +190,8 @@ Routes (no path rewriting; services expose `/api/...` themselves):
 | audit | `/api/audit/**` | `lb://audit-service` |
 
 Also: global JWT validation filter (`JwtGatewayFilter` implements `GlobalFilter, Ordered`), request logging filter with a generated `X-Correlation-Id` header passed downstream, CORS config, max request size 50 MB for image upload.
+
+Implemented as: `filter.JwtGatewayFilter`, `filter.RequestLoggingFilter` (correlation ID + one access-log line, path only, never the query string), `error.GatewayErrorHandler` (`ErrorWebExceptionHandler`: no route 404, service not registered 503, unreachable 502, timeout 504) and `error.ApiErrorWriter` (writes `ApiError` on the reactive response). Route properties use the prefix `spring.cloud.gateway.server.webflux.*`.
 
 ### 7.3 auth-service (8081, db `auth_db`)
 
