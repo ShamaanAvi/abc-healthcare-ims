@@ -6,11 +6,11 @@
    File       : pom.xml
    Author     : Shaamil
    Created    : 2026-12-09
-   Purpose    : Module POM (Phase 0 skeleton). Charges, pricing strategies and patient accounts (port 8087).
-                Dependencies and build plugins are added when the module is
-                implemented (see IMPLEMENTATION_PLAN.md).
-   Design ref : CWK1 Fig. 3, Table 11, TRD 7.9
-   Traces to  : FR10, FR11
+   Purpose    : Billing service: prices each recorded workflow task with a
+                modality pricing strategy (billing_db) and serves patient
+                accounts, the system summary and the tariff table.
+   Design ref : CWK1 Fig. 3 (Charge, PricingStrategy), Fig. 5, TRD 7.9
+   Traces to  : FR10, FR11, FR12
   ============================================================================
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -28,5 +28,82 @@
     <packaging>jar</packaging>
 
     <name>billing-service</name>
-    <description>Charges, pricing strategies and patient accounts (port 8087).</description>
+    <description>Charges per workflow task using pricing strategies (port 8087).</description>
+
+    <dependencies>
+        <!-- Shared component: JWT security, error model, audit, token relay -->
+        <dependency>
+            <groupId>uk.ac.kingston.ims</groupId>
+            <artifactId>ims-common</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Tests: H2 in PostgreSQL mode replaces the real database -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>

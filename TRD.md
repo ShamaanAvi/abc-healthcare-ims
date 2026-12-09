@@ -396,6 +396,14 @@ Consumer: `TaskRecordedListener` on queue `billing.tasks.q` (binding `task.recor
 | GET | `/api/billing/summary` | ADMIN → `{totalCost, patientsBilled, chargeCount}` |
 | GET | `/api/billing/tariff` | any → tariff table (shows strategy output) |
 
+As implemented (Phase 5):
+- Packages: `domain` (`Charge`, `PatientAccount`, `Tariff`, own `TaskType` and `ImageModality` copies), `pricing` (`PricingStrategy`, `ModalityPricingStrategy`, `XRayPricing`, `CtPricing`, `MriPricing`, `BaseTariffPricing`, `PricingStrategyFactory`), `repository` (`ChargeRepository`), `messaging` (`TaskRecordedListener`), `service` (`BillingService` / `BillingServiceImpl`, records `BillingSummary`, `TariffLine`), `api` (`BillingController`, `BillingMapper`, `PatientAccountResponse`, `ChargeResponse`, `BillingSummaryResponse`, `TariffLineResponse`), `config` (`MessagingConfig`), `seed` (`SeedChargesRunner`).
+- `BaseTariffPricing` is the strategy with `modality() == null` (consultations, base cost unchanged). `PricingStrategyFactory` maps the injected strategies by modality and fails at startup if a modality has no strategy; `select(taskType, modality)` returns `BaseTariffPricing` for CONSULTATION. The selection is a map lookup over the injected components rather than a `switch`, so a new modality only needs a new `@Component`; `Tariff.baseCost` uses a `switch` expression over `TaskType`.
+- Prices are `BigDecimal` with 2 decimal places, rounded half-up. Full table (GBP): upload 20.00 / 36.00 / 50.00, review 80.00 / 144.00 / 200.00, confirmation 40.00 / 72.00 / 100.00 for X-ray / CT / MRI; consultation 60.00.
+- `TaskRecordedListener` is idempotent by `taskId` (check first, unique column as the backstop). An event that cannot be priced (unknown task type or modality, image task without modality) is rejected without requeue and ends in `billing.tasks.dlq`.
+- `Charge.createdAt` is the event time. `GET /api/billing/patients/{id}` returns charges oldest first; an unknown patient has an empty account with `totalCost` 0.00. `GET /api/billing/tariff` returns one line per task type: `{taskType, baseCost, priceByModality}` (empty for CONSULTATION).
+- Audit: READ of a patient account (resource type `BILLING`); a PATIENT asking for another account gets 403 + DENIED.
+
 ### 7.10 audit-service (8088, db `audit_db`)
 
 Entity `AuditRecord` (all `AuditEvent` fields; append-only: no update/delete endpoints; repository extends `Repository` not `JpaRepository` with only `save` and finders). Consumer on `audit.q` bound to `audit.#`.

@@ -1,0 +1,68 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : billing-service
+#  File       : application.yml
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : billing-service settings: port 8087, own database
+#               billing_db, RabbitMQ consumer of billing.tasks.q (3 attempts
+#               with backoff, then dead-letter), Eureka, seeds. Every value
+#               can be overridden by environment variables.
+#  Design ref : TRD 6, 7.9, 9 and 16
+#  Traces to  : FR10, FR11, NFR4, NFR7
+# ============================================================================
+server:
+  port: 8087
+
+spring:
+  application:
+    name: billing-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/billing_db
+    username: ${DB_USER:ims}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update          # prototype only; Flyway migrations are future work
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false   # a failed message goes to the DLQ, never loops
+        retry:
+          enabled: true
+          max-attempts: 3                 # TRD 9: 3 attempts with backoff, then DLQ
+          initial-interval: 1s
+          multiplier: 2
+
+ims:
+  jwt:
+    secret: ${JWT_SECRET}
+  seed:
+    enabled: ${SEED_ENABLED:true}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"

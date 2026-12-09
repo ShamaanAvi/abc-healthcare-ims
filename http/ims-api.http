@@ -423,3 +423,23 @@ Authorization: Bearer {{paulToken}}
 ### FR4: a patient opens their own draft (seed report 2) -> 404
 GET {{gateway}}/api/reports/2
 Authorization: Bearer {{paulToken}}
+
+### FR10: a patient's charges and total (seed: 320.00 for patient 100000)
+GET {{gateway}}/api/billing/patients/100000
+Authorization: Bearer {{danaToken}}
+
+### FR4: a patient reads their own bill
+GET {{gateway}}/api/billing/patients/100000
+Authorization: Bearer {{paulToken}}
+
+### FR4: a patient reads another patient's bill -> 403 and AuditEvent(DENIED)
+GET {{gateway}}/api/billing/patients/100001
+Authorization: Bearer {{paulToken}}
+
+### FR11: totals across all patients (ADMIN)
+GET {{gateway}}/api/billing/summary
+Authorization: Bearer {{adminToken}}
+
+### FR10: price list produced by the strategies (any role)
+GET {{gateway}}/api/billing/tariff
+Authorization: Bearer {{paulToken}}
