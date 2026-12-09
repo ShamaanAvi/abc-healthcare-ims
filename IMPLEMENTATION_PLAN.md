@@ -27,7 +27,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 ## Phase 1: Shared component and platform services
 
 - [x] **1.1** `ims-common`: events (records), `EventRouting`, `Roles`, `ApiError` + exceptions + `GlobalExceptionHandler`, `CommonRabbitConfig`, auto-configuration imports file.
-- [ ] **1.2** `ims-common` security: `JwtService`, `AuthenticatedUser`, `JwtAuthenticationFilter`, `CurrentUser`, `TokenRelay`, base `SecurityFilterChain` helper (stateless, method security on).
+- [x] **1.2** `ims-common` security: `JwtService`, `AuthenticatedUser`, `JwtAuthenticationFilter`, `CurrentUser`, `TokenRelay`, base `SecurityFilterChain` helper (stateless, method security on).
 - [ ] **1.3** `ims-common` audit: `AuditPublisher` interface + `RabbitAuditPublisher`. Unit test `JwtService` (valid, expired, tampered).
 - [ ] **1.4** `discovery-server` (Eureka) + Dockerfile + compose entry.
 - [ ] **1.5** `api-gateway`: routes from TRD 7.2, `JwtGatewayFilter`, correlation-id filter, CORS, 50 MB limit, Dockerfile, compose entry.
