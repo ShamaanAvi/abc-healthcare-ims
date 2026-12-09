@@ -7,8 +7,8 @@
 #  Purpose    : One-command start of the whole system: PostgreSQL (eight
 #               databases), RabbitMQ, the Eureka registry, the API gateway and
 #               the business services, image storage (volume, or MinIO with
-#               profile s3). Further services and the web client are
-#               added phase by phase.
+#               profile s3) and the web client (nginx, port 5173). The
+#               CLI client runs outside Docker.
 #  Design ref : CWK1 Fig. 2 and AWS deployment view, TRD Section 14,
 #               ADR-P3, ADR-P5
 #  Traces to  : NFR9, S-2, S-3
@@ -345,6 +345,20 @@ services:
       timeout: 5s
       retries: 12
       start_period: 40s
+    restart: unless-stopped
+
+  web-client:
+    build:
+      context: ./web-client
+      args:
+        VITE_API_BASE: ${VITE_API_BASE:-http://localhost:8080}
+    image: ims/web-client
+    container_name: ims-web-client
+    ports:
+      - "5173:8080"                   # browser: http://localhost:5173 (calls the gateway on :8080)
+    depends_on:
+      api-gateway:
+        condition: service_healthy
     restart: unless-stopped
 
   # Optional S3-compatible storage for images (Phase 4.5):

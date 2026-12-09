@@ -1,0 +1,17 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : web-client
+#  File       : .dockerignore
+#  Author     : Shaamil
+#  Created    : 2026-12-10
+#  Purpose    : Keeps local dependencies, build output and env files out of
+#               the image build context.
+#  Design ref : TRD Section 14
+#  Traces to  : NFR9, CLAUDE.md golden rule 9
+# ============================================================================
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.log

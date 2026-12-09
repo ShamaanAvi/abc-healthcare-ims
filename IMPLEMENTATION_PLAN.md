@@ -89,7 +89,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 - [x] **7.4** Patient detail + history timeline (used by doctor, radiologist, admin, patient).
 - [x] **7.5** Radiologist upload page and report draft form; doctor pending-reports page with confirm (handles 409).
 - [x] **7.6** Admin audit page. Patient `/me` redirect. Access-denied page.
-- [ ] **7.7** Dockerfile (node build → nginx), compose entry on 5173.
+- [x] **7.7** Dockerfile (node build → nginx), compose entry on 5173.
 
 **Gate 7:** Full demo scenario (PRD Section 10, steps 2 to 7) works in the browser.
 

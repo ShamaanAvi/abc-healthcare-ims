@@ -1,0 +1,47 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : web-client
+#  File       : nginx/default.conf.template
+#  Author     : Shaamil
+#  Created    : 2026-12-10
+#  Purpose    : nginx site for the built React app: SPA fallback to
+#               index.html, long caching for hashed assets, security headers
+#               (CSP allows API calls only to ${API_ORIGIN}), /healthz.
+#               ${API_ORIGIN} is filled in by the image's envsubst step.
+#  Design ref : TRD 12 (served by nginx on 5173), TRD 14
+#  Traces to  : FR14, NFR1
+# ============================================================================
+server {
+    listen       8080;
+    server_name  _;
+    root         /usr/share/nginx/html;
+    server_tokens off;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' ${API_ORIGIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Hashed build output never changes: cache for a year.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # Client-side routes (/admin, /patients/100000, ...) all load index.html.
+    location / {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' ${API_ORIGIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

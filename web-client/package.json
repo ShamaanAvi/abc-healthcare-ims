@@ -2,7 +2,7 @@
   "name": "ims-web-client",
   "private": true,
   "version": "0.1.0",
-  "description": "ABC Healthcare IMS web client (CI7250 CWK2). Header box: see README section 'web-client'; JSON allows no comments.",
+  "description": "ABC Healthcare IMS web client (CI7250 CWK2, Shaamil). JSON cannot hold the header box: see README.md.",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
