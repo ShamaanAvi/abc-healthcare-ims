@@ -1,0 +1,74 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : workflow-service
+#  File       : application.yml
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : workflow-service settings: port 8085, own database
+#               workflow_db, RabbitMQ consumer of workflow.events.q (3
+#               attempts with backoff, then dead-letter) and publisher of
+#               task.recorded, Eureka (also used to find patient-service),
+#               seeds. Every value can be overridden by environment variables.
+#  Design ref : TRD 6, 7.7, 9 and 16
+#  Traces to  : FR7, FR8, FR16, NFR4, NFR7
+# ============================================================================
+server:
+  port: 8085
+
+spring:
+  application:
+    name: workflow-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/workflow_db
+    username: ${DB_USER:ims}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update          # prototype only; Flyway migrations are future work
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false   # a failed message goes to the DLQ, never loops
+        retry:
+          enabled: true
+          max-attempts: 3                 # TRD 9: 3 attempts with backoff, then DLQ
+          initial-interval: 1s
+          multiplier: 2
+  http:
+    serviceclient:
+      patient-service:          # group name = Eureka service ID (load-balanced)
+        connect-timeout: 2s
+        read-timeout: 3s
+
+ims:
+  jwt:
+    secret: ${JWT_SECRET}
+  seed:
+    enabled: ${SEED_ENABLED:true}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"

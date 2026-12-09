@@ -327,6 +327,15 @@ After saving, publish `TaskRecordedEvent`. Skip if `sourceEventId` already proce
 
 Index: `(patient_id, timestamp)`.
 
+As implemented (Phase 5):
+- Packages: `domain` (`WorkflowTask`, `TaskType`), `repository` (`WorkflowTaskRepository`), `messaging` (`WorkflowEventListener`, `TaskEventPublisher` interface, `RabbitTaskEventPublisher`), `service` (`WorkflowService` / `WorkflowServiceImpl`), `client` (`PatientClient`, `PatientExistsResponse`), `api` (`WorkflowController`, `TaskMapper`, `TaskRequest`, `TaskResponse`), `config` (`MessagingConfig`, `HttpClientsConfig`).
+- The `timestamp` field is stored in column `task_timestamp` (`timestamp` is an SQL keyword); the index is `(patient_id, task_timestamp)`. Event tasks take their time from the event (`occurredAt`), so the timeline shows when the step happened, not when it was processed.
+- `WorkflowEventListener` is a class-level `@RabbitListener(queues = "workflow.events.q")` with one `@RabbitHandler` per event type; the JSON converter picks the type from the `__TypeId__` header.
+- Idempotency: `WorkflowTask.sourceEventId` is unique. A redelivered event finds its task (`findBySourceEventId`) and creates nothing; two copies processed at the same moment hit the unique constraint and the second is acknowledged as a duplicate. A duplicate is announced again with the same `taskId`; billing ignores a `taskId` it has charged, so this also recovers a `TaskRecordedEvent` that was lost after the commit.
+- `TaskRecordedEvent` is published after the commit (`AfterCommit.run`, ADR-P4).
+- `GET /api/workflow/tasks`: `order` is `desc` (default) or `asc`, anything else is 400. Staff must give `patientId` (400 otherwise). A PATIENT may omit it (own tasks); another patient's ID is 403 + DENIED. Reads are audited (READ, resource type `TASK`).
+- `POST /api/workflow/tasks` body `{patientId, taskType?, notes?}`: `taskType` may be omitted or `CONSULTATION`, anything else is 400. The patient must be active (`PatientClient.exists`: 404 inactive, 502 unavailable). `performedBy` is the caller's staff ID (an ADMIN has none, so their user ID). Audited as CREATE. Notes (at most 500 characters) are never logged.
+
 ### 7.8 diagnosis-service (8086, db `diagnosis_db`)
 
 Domain: `DiagnosticReport` (`id Long identity`, `patientId`, `imageId UUID`, `radiologistId Long`, `findings String (TEXT)`, `diagnosis String`, `status ReportStatus {DRAFT, CONFIRMED}`, `createdAt`, `updatedAt`, `confirmedBy Long`, `confirmedAt Instant`, `modality String`).
@@ -407,6 +416,8 @@ As implemented (Phase 3, Boot 4.1 / Cloud 2025.1): each service registers its cl
 - Message converter: JSON (Jackson). Include `__TypeId__` mapping or use a per-listener typed method with `@Payload`. Prefer one listener method per event type with distinct routing keys.
 - Publishing: after DB commit (use `TransactionSynchronization.afterCommit` or `@TransactionalEventListener(phase = AFTER_COMMIT)` to publish), so events never reference rolled-back data. Mention outbox pattern as a production improvement.
 - Retry: Spring AMQP retry 3 attempts with backoff, then DLQ.
+
+As implemented (Phase 5): `ims-common` provides `ImsQueues.consumerQueue(queue, dlq, routingKeys...)`, which declares the durable queue with `x-dead-letter-exchange = ims.dlx` and `x-dead-letter-routing-key = <dlq>`, the DLQ bound to `ims.dlx`, and the bindings to `ims.events`; each consumer exposes the result as a `Declarables` bean (`workflow.events.q` / `workflow.events.dlq`, `billing.tasks.q` / `billing.tasks.dlq`; `audit.q` / `audit.dlq` in Phase 6). Queue names are constants in `EventRouting`. `AfterCommit.run(action)` registers a `TransactionSynchronization` (runs at once when no transaction is active). Consumers set `spring.rabbitmq.listener.simple.retry` (enabled, 3 attempts, 1 s initial interval, multiplier 2) and `default-requeue-rejected: false`, so a message that still fails goes to its DLQ instead of looping.
 
 ## 10. Data
 

@@ -64,7 +64,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 
 ## Phase 5: Workflow, diagnosis, billing (event-driven core)
 
-- [ ] **5.1** workflow-service: `WorkflowTask`, `TaskType`, repository (`findByPatientIdOrderByTimestampDesc/Asc`), `WorkflowEventListener` (3 event types, idempotent by `sourceEventId`), `TaskRecordedEvent` publisher, controller (list, manual CONSULTATION), DLQ config. Tests for idempotency.
+- [x] **5.1** workflow-service: `WorkflowTask`, `TaskType`, repository (`findByPatientIdOrderByTimestampDesc/Asc`), `WorkflowEventListener` (3 event types, idempotent by `sourceEventId`), `TaskRecordedEvent` publisher, controller (list, manual CONSULTATION), DLQ config. Tests for idempotency.
 - [ ] **5.2** diagnosis-service: `DiagnosticReport` with `confirm()`/`revise()`, `ReportStatus`, `ImagingClient`, service, controller (create, revise, confirm, list, pending), events. Tests for state rules (409).
 - [ ] **5.3** billing-service: `Tariff`, `PricingStrategy`, `ModalityPricingStrategy`, `XRayPricing`, `CtPricing`, `MriPricing`, `PricingStrategyFactory`, `Charge` (unique `taskId`), `PatientAccount` read model, `TaskRecordedListener`, controller (patient account, summary, tariff). Parameterized tests for full tariff table.
 - [ ] **5.4** Seed tasks, reports and charges for patient 100000 consistent with seeded images.

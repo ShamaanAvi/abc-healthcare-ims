@@ -337,3 +337,47 @@ Content-Type: image/png
 
 < ../seed/images/xray-chest-sample.png
 --ImsBoundary--
+
+### ---------------------------------------------------------------------------
+### Phase 5: workflow, diagnosis and billing (event-driven core)
+### ---------------------------------------------------------------------------
+
+### Log in as the doctor (confirms reports, records consultations)
+# @name danaLogin
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{"username": "dana.doctor", "password": "Doctor@123"}
+
+###
+@danaToken = {{danaLogin.response.body.$.token}}
+
+### FR8: a patient's timeline, newest first (staff must give patientId)
+GET {{gateway}}/api/workflow/tasks?patientId=100000
+Authorization: Bearer {{danaToken}}
+
+### FR8: oldest first; a PATIENT may omit patientId (own tasks only)
+GET {{gateway}}/api/workflow/tasks?order=asc
+Authorization: Bearer {{paulToken}}
+
+### FR4: a patient asks for another patient's timeline -> 403 and AuditEvent(DENIED)
+GET {{gateway}}/api/workflow/tasks?patientId=100001
+Authorization: Bearer {{paulToken}}
+
+### FR16: record a consultation (DOCTOR, ADMIN) -> 201, publishes task.recorded (billed 60.00)
+POST {{gateway}}/api/workflow/tasks
+Authorization: Bearer {{danaToken}}
+Content-Type: application/json
+
+{"patientId": 100000, "taskType": "CONSULTATION", "notes": "Synthetic follow-up note"}
+
+### FR16: other task types come from events only -> 400
+POST {{gateway}}/api/workflow/tasks
+Authorization: Bearer {{danaToken}}
+Content-Type: application/json
+
+{"patientId": 100000, "taskType": "IMAGE_REVIEW"}
+
+### FR8: one task (staff)
+GET {{gateway}}/api/workflow/tasks/1
+Authorization: Bearer {{rajToken}}

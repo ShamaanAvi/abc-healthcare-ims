@@ -52,6 +52,24 @@ public final class EventRouting {
     /** Binding pattern that matches the audit events of every service. */
     public static final String AUDIT_ALL = AUDIT_PREFIX + "#";
 
+    /** workflow-service queue: image.uploaded, report.drafted, report.confirmed. */
+    public static final String WORKFLOW_QUEUE = "workflow.events.q";
+
+    /** Dead-letter queue of {@link #WORKFLOW_QUEUE}. */
+    public static final String WORKFLOW_DLQ = "workflow.events.dlq";
+
+    /** billing-service queue: task.recorded. */
+    public static final String BILLING_QUEUE = "billing.tasks.q";
+
+    /** Dead-letter queue of {@link #BILLING_QUEUE}. */
+    public static final String BILLING_DLQ = "billing.tasks.dlq";
+
+    /** audit-service queue: audit.#. */
+    public static final String AUDIT_QUEUE = "audit.q";
+
+    /** Dead-letter queue of {@link #AUDIT_QUEUE}. */
+    public static final String AUDIT_DLQ = "audit.dlq";
+
     private EventRouting() {
         // constants only
     }
