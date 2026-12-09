@@ -36,7 +36,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 
 ## Phase 2: Auth service
 
-- [ ] **2.1** `UserAccount`, `Role`, repository, `AuthService`/`AuthServiceImpl`, `TokenIssuer`, BCrypt.
+- [x] **2.1** `UserAccount`, `Role`, repository, `AuthService`/`AuthServiceImpl`, `TokenIssuer`, BCrypt.
 - [ ] **2.2** `AuthController` (`/login`, `/me`), `InternalUserController` (`/internal/users`, disable), validation, audit LOGIN event.
 - [ ] **2.3** Seed users from PRD Section 9 (fixed `personId`s). Tests: login success/failure, duplicate username 409.
 

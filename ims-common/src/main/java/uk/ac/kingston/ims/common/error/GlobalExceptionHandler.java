@@ -41,7 +41,7 @@ import java.util.Map;
  * Central exception-to-response mapping (selection on exception type):
  * <ul>
  *   <li>{@link ValidationException}, bean validation, malformed input: 400</li>
- *   <li>{@link AuthenticationException}: 401</li>
+ *   <li>{@link UnauthorizedException}, {@link AuthenticationException}: 401</li>
  *   <li>{@link ForbiddenException}, {@link AccessDeniedException}: 403</li>
  *   <li>{@link NotFoundException}: 404</li>
  *   <li>{@link ConflictException}: 409</li>
@@ -66,6 +66,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ImsException.class)
     public ResponseEntity<ApiError> handleImsException(ImsException exception, HttpServletRequest request) {
         HttpStatus status = switch (exception) {
+            case UnauthorizedException ignored -> HttpStatus.UNAUTHORIZED;
             case NotFoundException ignored -> HttpStatus.NOT_FOUND;
             case ConflictException ignored -> HttpStatus.CONFLICT;
             case ForbiddenException ignored -> HttpStatus.FORBIDDEN;
