@@ -6,10 +6,9 @@
    File       : pom.xml
    Author     : Shaamil
    Created    : 2026-12-09
-   Purpose    : Module POM (Phase 0 skeleton). Eureka service registry (port 8761).
-                Dependencies and build plugins are added when the module is
-                implemented (see IMPLEMENTATION_PLAN.md).
-   Design ref : CWK1 Fig. 2, TRD 7.1
+   Purpose    : Eureka service registry. Every service registers here and the
+                gateway and HTTP clients look instances up by name (lb://...).
+   Design ref : CWK1 Fig. 2 (service registry), TRD 7.1
    Traces to  : S-3, NFR5
   ============================================================================
 -->
@@ -29,4 +28,25 @@
 
     <name>discovery-server</name>
     <description>Eureka service registry (port 8761).</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>

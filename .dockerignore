@@ -1,0 +1,27 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : repository root
+#  File       : .dockerignore
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : Keeps the Docker build context small and free of secrets for
+#               the Spring service images (context = repo root, because each
+#               module build needs the parent POM and ims-common).
+#  Design ref : TRD Section 14
+#  Traces to  : NFR9, CLAUDE.md golden rule 9
+# ============================================================================
+.git
+.env
+.env.*
+**/target
+**/node_modules
+web-client
+docs
+seed
+infra
+scripts
+http
+data
+*.md
+.idea
+.vscode

@@ -1,0 +1,35 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : discovery-server
+#  File       : application.yml
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : Standalone Eureka server for local use: does not register
+#               with itself, self-preservation off and fast eviction so
+#               stopped containers disappear from the dashboard quickly.
+#  Design ref : TRD 7.1
+#  Traces to  : S-3, NFR5
+# ============================================================================
+server:
+  port: 8761
+
+spring:
+  application:
+    name: discovery-server
+
+eureka:
+  instance:
+    hostname: ${EUREKA_HOSTNAME:localhost}
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+  server:
+    enable-self-preservation: false        # local prototype only (TRD 7.1)
+    eviction-interval-timer-in-ms: 5000
+    wait-time-in-ms-when-sync-empty: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
