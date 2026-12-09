@@ -247,3 +247,93 @@ Authorization: Bearer {{adminToken}}
 ### FR3: delete (deactivate) the staff member -> 204, login disabled
 DELETE {{gateway}}/api/staff/{{newStaffId}}
 Authorization: Bearer {{adminToken}}
+
+### ---------------------------------------------------------------------------
+### Phase 4: imaging-service (synthetic sample images only)
+### ---------------------------------------------------------------------------
+
+### Log in as the radiologist (uploads images)
+# @name rajLogin
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{"username": "raj.radiologist", "password": "Radio@123"}
+
+###
+@rajToken = {{rajLogin.response.body.$.token}}
+
+### FR5, FR6: upload and classify an image (RADIOLOGIST, ADMIN) -> 201, publishes image.uploaded
+# @name newImage
+POST {{gateway}}/api/images
+Authorization: Bearer {{rajToken}}
+Content-Type: multipart/form-data; boundary=ImsBoundary
+
+--ImsBoundary
+Content-Disposition: form-data; name="patientId"
+
+100001
+--ImsBoundary
+Content-Disposition: form-data; name="modality"
+
+CT
+--ImsBoundary
+Content-Disposition: form-data; name="diseaseCategory"
+
+LUNG_CANCER
+--ImsBoundary
+Content-Disposition: form-data; name="bodyPart"
+
+Chest
+--ImsBoundary
+Content-Disposition: form-data; name="file"; filename="ct-lung-sample.png"
+Content-Type: image/png
+
+< ../seed/images/ct-lung-sample.png
+--ImsBoundary--
+
+###
+@newImageId = {{newImage.response.body.$.id}}
+
+### FR13: list images with filters (staff); dates are inclusive UTC days
+GET {{gateway}}/api/images?patientId=100000&modality=CT&from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{adminToken}}
+
+### FR5: image metadata
+GET {{gateway}}/api/images/{{newImageId}}
+Authorization: Bearer {{rajToken}}
+
+### FR5: download the file (streams image/png)
+GET {{gateway}}/api/images/00000000-0000-4000-8000-000000000102/content
+Authorization: Bearer {{rajToken}}
+
+### FR4: a patient lists images -> only their own
+GET {{gateway}}/api/images
+Authorization: Bearer {{paulToken}}
+
+### FR4, NFR2: a patient opens another patient's image -> 403 and AuditEvent(DENIED)
+GET {{gateway}}/api/images/{{newImageId}}
+Authorization: Bearer {{paulToken}}
+
+### FR5: unknown modality -> 400
+POST {{gateway}}/api/images
+Authorization: Bearer {{rajToken}}
+Content-Type: multipart/form-data; boundary=ImsBoundary
+
+--ImsBoundary
+Content-Disposition: form-data; name="patientId"
+
+100001
+--ImsBoundary
+Content-Disposition: form-data; name="modality"
+
+ULTRASOUND
+--ImsBoundary
+Content-Disposition: form-data; name="diseaseCategory"
+
+OTHER
+--ImsBoundary
+Content-Disposition: form-data; name="file"; filename="x.png"
+Content-Type: image/png
+
+< ../seed/images/xray-chest-sample.png
+--ImsBoundary--

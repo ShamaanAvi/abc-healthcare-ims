@@ -54,11 +54,11 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 
 ## Phase 4: Imaging service (components and interfaces)
 
-- [ ] **4.1** Domain `MedicalImage`, `ImageModality`, `DiseaseCategory`; repository with filters (Specifications).
-- [ ] **4.2** `ImageStorage` interface; `LocalImageStorage` (default) and `S3ImageStorage` (`s3` profile, AWS SDK v2, MinIO endpoint override). Unit test `LocalImageStorage` with a temp dir.
-- [ ] **4.3** `ImageService`/`ImageServiceImpl`: validate file, `PatientClient.exists`, store, save, publish `ImageUploadedEvent` after commit. `ImageController` upload/list/get/content.
-- [ ] **4.4** Seed the sample images for patient 100000 (metadata + copy file into storage).
-- [ ] **4.5** Optional: MinIO in compose profile `s3`; verify upload lands in the bucket.
+- [x] **4.1** Domain `MedicalImage`, `ImageModality`, `DiseaseCategory`; repository with filters (Specifications).
+- [x] **4.2** `ImageStorage` interface; `LocalImageStorage` (default) and `S3ImageStorage` (`s3` profile, AWS SDK v2, MinIO endpoint override). Unit test `LocalImageStorage` with a temp dir.
+- [x] **4.3** `ImageService`/`ImageServiceImpl`: validate file, `PatientClient.exists`, store, save, publish `ImageUploadedEvent` after commit. `ImageController` upload/list/get/content.
+- [x] **4.4** Seed the sample images for patient 100000 (metadata + copy file into storage).
+- [x] **4.5** Optional: MinIO in compose profile `s3`; verify upload lands in the bucket.
 
 **Gate 4:** Upload via gateway as radiologist returns 201; file exists under a UUID key; `image.uploaded` message visible on the exchange.
 
