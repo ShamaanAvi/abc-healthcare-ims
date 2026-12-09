@@ -22,13 +22,25 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.client.ResourceAccessException;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 import uk.ac.kingston.ims.common.events.AuditEvent;
 import uk.ac.kingston.ims.patient.client.AuthClient;
+import uk.ac.kingston.ims.patient.client.BillingAccountResponse;
+import uk.ac.kingston.ims.patient.client.BillingClient;
+import uk.ac.kingston.ims.patient.client.DiagnosisClient;
+import uk.ac.kingston.ims.patient.client.WorkflowClient;
+import uk.ac.kingston.ims.patient.client.WorkflowTaskResponse;
 import uk.ac.kingston.ims.patient.support.TestTokens;
 
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -55,6 +67,15 @@ class PatientApiIntegrationTest {
 
     @MockitoBean
     private AuditPublisher auditPublisher;
+
+    @MockitoBean
+    private WorkflowClient workflowClient;
+
+    @MockitoBean
+    private DiagnosisClient diagnosisClient;
+
+    @MockitoBean
+    private BillingClient billingClient;
 
     @Test
     void seed_patientCanReadOwnRecord() throws Exception {
@@ -150,5 +171,51 @@ class PatientApiIntegrationTest {
         mockMvc.perform(get("/api/patients/" + newId + "/exists").header(HttpHeaders.AUTHORIZATION, admin))
                 .andExpect(jsonPath("$.exists").value(true))
                 .andExpect(jsonPath("$.active").value(false));
+    }
+
+    @Test
+    void history_paulSeesOwnDateOrderedHistoryWithTotal_andPartialWhenBillingIsDown() throws Exception {
+        UUID ctImage = UUID.fromString("00000000-0000-4000-8000-000000000102");
+        when(workflowClient.getTasks(100000L, "asc")).thenReturn(List.of(
+                new WorkflowTaskResponse(4L, ctImage, null, "IMAGE_UPLOAD", "CT", Instant.parse("2026-12-02T10:30:00Z")),
+                new WorkflowTaskResponse(5L, ctImage, 2L, "IMAGE_REVIEW", "CT", Instant.parse("2026-12-02T13:00:00Z"))));
+        when(diagnosisClient.getReports(100000L)).thenReturn(List.of());
+        when(billingClient.getAccount(100000L)).thenReturn(new BillingAccountResponse(100000L, List.of(
+                new BillingAccountResponse.Charge(4L, 4L, "IMAGE_UPLOAD", "CT", new BigDecimal("36.00"),
+                        Instant.parse("2026-12-02T10:30:00Z")),
+                new BillingAccountResponse.Charge(5L, 5L, "IMAGE_REVIEW", "CT", new BigDecimal("144.00"),
+                        Instant.parse("2026-12-02T13:00:00Z"))), new BigDecimal("180.00")));
+        String paul = TestTokens.patient(100000L);
+
+        mockMvc.perform(get("/api/patients/100000/history").header(HttpHeaders.AUTHORIZATION, paul))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.patient.id").value(100000))
+                .andExpect(jsonPath("$.patient.address").doesNotExist())
+                .andExpect(jsonPath("$.entries[0].type").value("IMAGE_REVIEW"))   // newest first
+                .andExpect(jsonPath("$.entries[0].amount").value(144.00))
+                .andExpect(jsonPath("$.entries[1].type").value("IMAGE_UPLOAD"))
+                .andExpect(jsonPath("$.totalCost").value(180.00))
+                .andExpect(jsonPath("$.partial").value(false));
+
+        when(billingClient.getAccount(100000L)).thenThrow(new ResourceAccessException("billing down"));
+        mockMvc.perform(get("/api/patients/100000/history").param("order", "asc")
+                        .header(HttpHeaders.AUTHORIZATION, paul))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[0].type").value("IMAGE_UPLOAD"))
+                .andExpect(jsonPath("$.partial").value(true))
+                .andExpect(jsonPath("$.warnings[0]").value(org.hamcrest.Matchers.containsString("billing-service")))
+                .andExpect(jsonPath("$.totalCost").doesNotExist());
+    }
+
+    @Test
+    void history_otherPatient_is403_andBadOrder_is400() throws Exception {
+        mockMvc.perform(get("/api/patients/100001/history")
+                        .header(HttpHeaders.AUTHORIZATION, TestTokens.patient(100000L)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/patients/100000/history").param("order", "sideways")
+                        .header(HttpHeaders.AUTHORIZATION, TestTokens.doctor()))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/patients/100000/history"))
+                .andExpect(status().isUnauthorized());
     }
 }
