@@ -1,0 +1,18 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : ims-common
+#  File       : org.springframework.boot.autoconfigure.AutoConfiguration.imports
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : Registers the ims-common auto-configurations, so a service
+#               only needs the Maven dependency to get JWT security, the error
+#               model, the shared exchange and the audit publisher. Each one
+#               is gated by @ConditionalOnClass / @ConditionalOnWebApplication.
+#  Design ref : TRD Section 5 (auto-configuration)
+#  Traces to  : S-4
+# ============================================================================
+uk.ac.kingston.ims.common.config.ImsJwtAutoConfiguration
+uk.ac.kingston.ims.common.config.ImsWebAutoConfiguration
+uk.ac.kingston.ims.common.config.ImsSecurityAutoConfiguration
+uk.ac.kingston.ims.common.config.CommonRabbitConfig
+uk.ac.kingston.ims.common.config.ImsAuditAutoConfiguration

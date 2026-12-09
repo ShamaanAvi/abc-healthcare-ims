@@ -1,0 +1,169 @@
+/*
+ * ============================================================================
+ *  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+ *  Module     : ims-common (tests)
+ *  File       : ImsCommonAutoConfigurationTest.java
+ *  Author     : Shaamil
+ *  Created    : 2026-12-09
+ *  Purpose    : Boots TestServiceApplication with the real ims-common
+ *               auto-configurations and checks 401/403/404/400/500 handling,
+ *               the ApiError shape, correlation IDs and the DENIED audit.
+ *  Design ref : TRD Section 6, 11, 15 (web slice with 401/403 cases)
+ *  Traces to  : FR4, FR15, NFR-Q2, S-4
+ * ============================================================================
+ */
+package uk.ac.kingston.ims.common.support;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import uk.ac.kingston.ims.common.audit.AuditPublisher;
+import uk.ac.kingston.ims.common.events.AuditEvent;
+import uk.ac.kingston.ims.common.security.Roles;
+import uk.ac.kingston.ims.common.security.TestTokens;
+import uk.ac.kingston.ims.common.web.CorrelationId;
+
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(classes = TestServiceApplication.class, properties = {
+        "spring.application.name=test-service",
+        "ims.jwt.secret=" + TestTokens.SECRET,
+        "ims.security.public-paths=/public/**"
+})
+@AutoConfigureMockMvc
+class ImsCommonAutoConfigurationTest {
+
+    private static final String BEARER = "Bearer ";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private AuditPublisher auditPublisher;
+
+    @Test
+    void noToken_returns401ApiError() throws Exception {
+        mockMvc.perform(get("/api/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("Unauthorized"))
+                .andExpect(jsonPath("$.message").value("Authentication is required"))
+                .andExpect(jsonPath("$.path").value("/api/me"))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.correlationId").exists());
+    }
+
+    @Test
+    void expiredToken_returns401WithReason() throws Exception {
+        Instant twoHoursAgo = Instant.now().minus(Duration.ofHours(2));
+        String expired = TestTokens.token(1L, Roles.ADMIN, null, twoHoursAgo,
+                twoHoursAgo.plus(Duration.ofHours(1)), TestTokens.SECRET);
+
+        mockMvc.perform(get("/api/me").header("Authorization", BEARER + expired))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Token has expired"));
+    }
+
+    @Test
+    void validToken_exposesCurrentUser() throws Exception {
+        mockMvc.perform(get("/api/me").header("Authorization", BEARER + TestTokens.valid(3L, Roles.DOCTOR, 500000L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(3))
+                .andExpect(jsonPath("$.role").value("DOCTOR"))
+                .andExpect(jsonPath("$.personId").value(500000));
+    }
+
+    @Test
+    void publicPath_needsNoToken() throws Exception {
+        mockMvc.perform(get("/public/ping")).andExpect(status().isOk());
+    }
+
+    @Test
+    void wrongRole_returns403ApiError() throws Exception {
+        mockMvc.perform(get("/api/admin-only")
+                        .header("Authorization", BEARER + TestTokens.valid(3L, Roles.DOCTOR, 500000L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"));
+    }
+
+    @Test
+    void rightRole_isAllowed() throws Exception {
+        mockMvc.perform(get("/api/admin-only").header("Authorization", BEARER + TestTokens.valid(1L, Roles.ADMIN, null)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void notFoundException_returns404WithCorrelationIdFromHeader() throws Exception {
+        mockMvc.perform(get("/api/things/42")
+                        .header("Authorization", BEARER + TestTokens.valid(1L, Roles.ADMIN, null))
+                        .header(CorrelationId.HEADER, "test-correlation-1"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string(CorrelationId.HEADER, "test-correlation-1"))
+                .andExpect(jsonPath("$.message").value("Thing 42 not found"))
+                .andExpect(jsonPath("$.correlationId").value("test-correlation-1"));
+    }
+
+    @Test
+    void invalidBody_returns400WithFieldErrors() throws Exception {
+        mockMvc.perform(post("/api/things")
+                        .header("Authorization", BEARER + TestTokens.valid(1L, Roles.ADMIN, null))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.fieldErrors.name").value("name is required"));
+    }
+
+    @Test
+    void malformedJson_returns400ApiError() throws Exception {
+        mockMvc.perform(post("/api/things")
+                        .header("Authorization", BEARER + TestTokens.valid(1L, Roles.ADMIN, null))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{not json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void unexpectedException_returns500WithoutDetails() throws Exception {
+        mockMvc.perform(get("/api/boom").header("Authorization", BEARER + TestTokens.valid(1L, Roles.ADMIN, null)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("An unexpected error occurred"))
+                .andExpect(content().string(not(containsString("internal detail"))));
+    }
+
+    @Test
+    void patientReadingOtherPatient_returns403AndPublishesDenied() throws Exception {
+        String paulToken = TestTokens.valid(4L, Roles.PATIENT, 100000L);
+
+        mockMvc.perform(get("/api/patients/100000/data").header("Authorization", BEARER + paulToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/patients/100001/data").header("Authorization", BEARER + paulToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Access to patient 100001 is not allowed"));
+
+        verify(auditPublisher).publish(argThat(event ->
+                "DENIED".equals(event.action())
+                        && AuditEvent.OUTCOME_DENIED.equals(event.outcome())
+                        && Long.valueOf(100001L).equals(event.patientId())
+                        && "test-service".equals(event.sourceService())));
+    }
+}
