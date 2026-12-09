@@ -120,6 +120,20 @@ class WorkflowApiIntegrationTest {
     }
 
     @Test
+    void seedGivesPaulFiveTasksInTimeOrder() throws Exception {
+        mockMvc.perform(get("/api/workflow/tasks").param("order", "asc")
+                        .header(HttpHeaders.AUTHORIZATION, TestTokens.patient(100000L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(5)))
+                .andExpect(jsonPath("$[0].taskType").value("IMAGE_UPLOAD"))
+                .andExpect(jsonPath("$[0].modality").value("XRAY"))
+                .andExpect(jsonPath("$[2].taskType").value("REPORT_CONFIRMATION"))
+                .andExpect(jsonPath("$[2].reportId").value(1))
+                .andExpect(jsonPath("$[4].taskType").value("IMAGE_REVIEW"))
+                .andExpect(jsonPath("$[4].imageId").value("00000000-0000-4000-8000-000000000102"));
+    }
+
+    @Test
     void badOrderIsRejected() throws Exception {
         mockMvc.perform(get("/api/workflow/tasks").param("patientId", "100000").param("order", "sideways")
                         .header(HttpHeaders.AUTHORIZATION, TestTokens.doctor()))

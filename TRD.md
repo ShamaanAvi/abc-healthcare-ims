@@ -447,6 +447,9 @@ One Postgres user `ims` for the prototype (state in README that production uses 
 
 Seeding: each service has a `@Profile("seed")`-guarded or `ims.seed.enabled=true` `CommandLineRunner` that inserts the PRD Section 9 data only if its table is empty. Seed IDs must be fixed (100000-100002, 500000-500001) so cross-service references line up. For seeded images/reports/tasks/charges, seed directly in each service's DB with consistent IDs and timestamps instead of relying on events (deterministic demo). Seeded image files are copied from `/seed/images` into storage on first start.
 
+
+As implemented (Phase 5): the event-driven chain is seeded consistently without events. imaging: X-ray `...0101` (2026-12-01 09:00) and CT `...0102` (2026-12-02 10:30). diagnosis (`SeedReportsRunner`): report 1 on the X-ray, drafted 11:00 by Raj (500001) and CONFIRMED 15:00 by Dana (500000); report 2 on the CT, DRAFT since 2026-12-02 13:00. workflow (`SeedTasksRunner`, fixed source event IDs `...0201` to `...0205`): task 1 X-ray upload, 2 X-ray review (report 1), 3 X-ray confirmation (report 1), 4 CT upload, 5 CT review (report 2). billing (`SeedChargesRunner`, priced by the real strategies): 20.00 + 80.00 + 40.00 + 36.00 + 144.00 = 320.00 for patient 100000. Report and task IDs come from identity columns, so they match only on an empty database; each seed logs a warning if they differ.
+
 ## 11. Error model
 
 All errors: `{"timestamp":"...","status":404,"error":"Not Found","message":"Patient 123 not found","path":"/api/patients/123","correlationId":"..."}`.
@@ -507,6 +510,7 @@ Run: `java -jar cli-client/target/cli-client.jar --api http://localhost:8080`.
 - Each Spring service: multi-stage Dockerfile (Maven build stage → `eclipse-temurin:21-jre` runtime), `JAVA_TOOL_OPTIONS=-Xmx256m`, env vars for DB URL, Rabbit host, Eureka URL, `JWT_SECRET`, `depends_on` with `condition: service_healthy` for postgres and rabbitmq, healthcheck on `/actuator/health`.
 - Volumes: `pgdata`, `imagedata` (imaging-service `/data/images`), `./seed/images:/seed/images:ro`.
 - Expose only gateway (8080), eureka (8761), rabbit UI (15672), web (5173) to host by default; business service ports may be exposed for Swagger during development.
+
 
 ## 15. Testing
 

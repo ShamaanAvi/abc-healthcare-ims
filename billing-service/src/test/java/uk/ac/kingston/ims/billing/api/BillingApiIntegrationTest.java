@@ -76,6 +76,17 @@ class BillingApiIntegrationTest {
     }
 
     @Test
+    void seedGivesPaulFiveChargesTotalling320() throws Exception {
+        mockMvc.perform(get("/api/billing/patients/{id}", 100000L)
+                        .header(HttpHeaders.AUTHORIZATION, TestTokens.patient(100000L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.charges", hasSize(5)))
+                .andExpect(jsonPath("$.charges[3].modality").value("CT"))
+                .andExpect(jsonPath("$.charges[3].amount").value(36.00))
+                .andExpect(jsonPath("$.totalCost").value(320.00));
+    }
+
+    @Test
     void consultationIsSixtyPounds() throws Exception {
         long patientId = 100302L;
         listener.onTaskRecorded(task(9101, patientId, "CONSULTATION", null));

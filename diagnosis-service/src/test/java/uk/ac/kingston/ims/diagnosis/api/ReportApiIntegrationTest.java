@@ -154,6 +154,22 @@ class ReportApiIntegrationTest {
     }
 
     @Test
+    void seedGivesPaulConfirmedXrayReportAndDraftCtReport() throws Exception {
+        mockMvc.perform(get("/api/reports").param("patientId", "100000")
+                        .header(HttpHeaders.AUTHORIZATION, TestTokens.doctor()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].modality").value("CT"))        // newest first
+                .andExpect(jsonPath("$[0].status").value("DRAFT"))
+                .andExpect(jsonPath("$[1].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$[1].confirmedBy").value(500000));
+        mockMvc.perform(get("/api/reports").header(HttpHeaders.AUTHORIZATION, TestTokens.patient(100000L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].imageId").value("00000000-0000-4000-8000-000000000101"));
+    }
+
+    @Test
     void rolesAreEnforced() throws Exception {
         String body = "{\"imageId\":\"" + UUID.randomUUID() + "\",\"findings\":\"f\",\"diagnosis\":\"d\"}";
         mockMvc.perform(post("/api/reports").contentType(MediaType.APPLICATION_JSON).content(body))
