@@ -76,12 +76,3 @@ export function isStaff(role: Role): boolean {
   return STAFF_ROLES.includes(role);
 }
 
-/**
- * Mirrors the server's ownership rule so the UI can explain a refusal early;
- * the server still decides (and audits) every request.
- *
- * @returns true if the user may open that patient's records
- */
-export function canViewPatient(session: Session, patientId: number): boolean {
-  return isStaff(session.role) || session.personId === patientId;
-}

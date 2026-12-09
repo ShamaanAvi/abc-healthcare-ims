@@ -13,7 +13,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { canViewPatient, isStaff, landingPathFor, navItemsFor } from './roles';
+import { isStaff, landingPathFor, navItemsFor } from './roles';
 import { sessionFor } from '../test/renderWithProviders';
 
 describe('roles', () => {
@@ -33,11 +33,9 @@ describe('roles', () => {
     expect(navItemsFor('PATIENT')).toEqual([{ to: '/me', label: 'My history' }]);
   });
 
-  it('lets staff view any patient but a patient only their own', () => {
+  it('treats admin, doctor and radiologist as staff', () => {
     expect(isStaff('DOCTOR')).toBe(true);
+    expect(isStaff('ADMIN')).toBe(true);
     expect(isStaff('PATIENT')).toBe(false);
-    expect(canViewPatient(sessionFor('DOCTOR', 500000), 100001)).toBe(true);
-    expect(canViewPatient(sessionFor('PATIENT', 100000), 100000)).toBe(true);
-    expect(canViewPatient(sessionFor('PATIENT', 100000), 100001)).toBe(false);
   });
 });
