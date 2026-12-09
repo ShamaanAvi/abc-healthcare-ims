@@ -20,7 +20,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 - [x] **0.1** Create repo layout from `TRD.md` Section 3. Parent `pom.xml` (Java 21, Spring Boot 4 parent, Spring Cloud BOM 2025.1.x, modules list), Maven Wrapper, `.gitignore`, `.editorconfig`, `.env.example`.
 - [x] **0.2** Copy CWK1 diagram PNGs into `docs/architecture/`. Create `docs/traceability.md` (table header only) and `docs/adr/` with ADR-P1 to ADR-P5 stubs.
 - [x] **0.3** `infra/postgres/init.sql` (8 databases), `docker-compose.yml` with postgres + rabbitmq only, healthchecks.
-- [ ] **0.4** Generate placeholder demo images into `seed/images/` (e.g. `xray-chest-sample.png`, `ct-lung-sample.png`, `mri-brain-sample.png`) with a small script; label them "SYNTHETIC SAMPLE".
+- [x] **0.4** Generate placeholder demo images into `seed/images/` (e.g. `xray-chest-sample.png`, `ct-lung-sample.png`, `mri-brain-sample.png`) with a small script; label them "SYNTHETIC SAMPLE".
 
 **Gate 0:** `docker compose up postgres rabbitmq` healthy; `./mvnw validate` passes.
 
