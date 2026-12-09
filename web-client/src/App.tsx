@@ -13,8 +13,11 @@
  */
 
 import { Route, Routes } from 'react-router';
+import { ProtectedRoute } from './auth/ProtectedRoute';
 import { Layout } from './components/Layout';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { HomeRedirect } from './pages/HomeRedirect';
+import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 /** All routes of the web client (TRD 12). */
@@ -22,7 +25,11 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
+      <Route path="/login" element={<LoginPage />} />
       <Route element={<Layout />}>
+        <Route element={<ProtectedRoute roles={['ADMIN']} />}>
+          <Route path="/admin" element={<AdminDashboardPage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
