@@ -1,0 +1,169 @@
+/*
+ * ============================================================================
+ *  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+ *  Module     : ims-common
+ *  File       : GlobalExceptionHandler.java
+ *  Author     : Shaamil
+ *  Created    : 2026-12-09
+ *  Purpose    : Turns every exception thrown by a controller into the
+ *               standard ApiError JSON with the right HTTP status. Shared by
+ *               all servlet services through auto-configuration.
+ *  Design ref : TRD Section 11 (error model)
+ *  Traces to  : NFR-Q2, C-7
+ * ============================================================================
+ */
+package uk.ac.kingston.ims.common.error;
+
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import uk.ac.kingston.ims.common.web.CorrelationId;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Central exception-to-response mapping (selection on exception type):
+ * <ul>
+ *   <li>{@link ValidationException}, bean validation, malformed input: 400</li>
+ *   <li>{@link AuthenticationException}: 401</li>
+ *   <li>{@link ForbiddenException}, {@link AccessDeniedException}: 403</li>
+ *   <li>{@link NotFoundException}: 404</li>
+ *   <li>{@link ConflictException}: 409</li>
+ *   <li>{@link DownstreamServiceException}: 502</li>
+ *   <li>anything else: 500 with a generic message (no stack trace in the body)</li>
+ * </ul>
+ * Standard Spring MVC exceptions are handled by the parent class and
+ * reshaped into {@link ApiError} in {@link #handleExceptionInternal}.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /**
+     * Maps IMS business exceptions to their HTTP status.
+     *
+     * @param exception the business exception
+     * @param request   current request
+     * @return the error response
+     */
+    @ExceptionHandler(ImsException.class)
+    public ResponseEntity<ApiError> handleImsException(ImsException exception, HttpServletRequest request) {
+        HttpStatus status = switch (exception) {
+            case NotFoundException ignored -> HttpStatus.NOT_FOUND;
+            case ConflictException ignored -> HttpStatus.CONFLICT;
+            case ForbiddenException ignored -> HttpStatus.FORBIDDEN;
+            case ValidationException ignored -> HttpStatus.BAD_REQUEST;
+            case DownstreamServiceException ignored -> HttpStatus.BAD_GATEWAY;
+            default -> HttpStatus.INTERNAL_SERVER_ERROR;
+        };
+        if (status.is5xxServerError()) {
+            log.warn("Request failed status={} path={} reason={}", status.value(),
+                    request.getRequestURI(), exception.getMessage(), exception.getCause());
+        }
+        return build(status, exception.getMessage(), request.getRequestURI(), Map.of());
+    }
+
+    /**
+     * Role check failed, e.g. {@code @PreAuthorize} denied the call.
+     *
+     * @param exception the access-denied exception
+     * @param request   current request
+     * @return 403 error response
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException exception,
+                                                       HttpServletRequest request) {
+        return build(HttpStatus.FORBIDDEN, "You do not have permission to perform this action",
+                request.getRequestURI(), Map.of());
+    }
+
+    /**
+     * Caller is not authenticated.
+     *
+     * @param exception the authentication exception
+     * @param request   current request
+     * @return 401 error response
+     */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthentication(AuthenticationException exception,
+                                                         HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, "Authentication is required", request.getRequestURI(), Map.of());
+    }
+
+    /**
+     * Last resort: logs the full exception, returns a generic 500.
+     *
+     * @param exception the unexpected exception
+     * @param request   current request
+     * @return 500 error response
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleUnexpected(Exception exception, HttpServletRequest request) {
+        log.error("Unexpected error path={}", request.getRequestURI(), exception);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred",
+                request.getRequestURI(), Map.of());
+    }
+
+    /**
+     * Bean validation failed on a request body: 400 with one message per field.
+     */
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
+                                                                  HttpHeaders headers, HttpStatusCode status,
+                                                                  WebRequest request) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        exception.getBindingResult().getFieldErrors().forEach(fieldError ->
+                fieldErrors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage()));
+        ApiError body = build(HttpStatus.BAD_REQUEST, "Validation failed", pathOf(request), fieldErrors).getBody();
+        return ResponseEntity.badRequest().headers(headers).body(body);
+    }
+
+    /**
+     * Reshapes every other standard Spring MVC exception (bad JSON, wrong
+     * method, missing parameter, unknown path...) into an {@link ApiError}.
+     */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
+                                                             HttpHeaders headers, HttpStatusCode statusCode,
+                                                             WebRequest request) {
+        HttpStatus status = HttpStatus.resolve(statusCode.value());
+        String reason = status != null ? status.getReasonPhrase() : "Error";
+        String message = reason;
+        if (exception instanceof ErrorResponse errorResponse && errorResponse.getBody().getDetail() != null) {
+            message = errorResponse.getBody().getDetail();
+        }
+        ApiError apiError = new ApiError(Instant.now(), statusCode.value(), reason, message,
+                pathOf(request), MDC.get(CorrelationId.MDC_KEY), Map.of());
+        return ResponseEntity.status(statusCode).headers(headers).body(apiError);
+    }
+
+    private ResponseEntity<ApiError> build(HttpStatus status, String message, String path,
+                                           Map<String, String> fieldErrors) {
+        ApiError apiError = new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), message,
+                path, MDC.get(CorrelationId.MDC_KEY), fieldErrors);
+        return ResponseEntity.status(status).body(apiError);
+    }
+
+    private static String pathOf(WebRequest request) {
+        return request instanceof ServletWebRequest servletRequest
+                ? servletRequest.getRequest().getRequestURI()
+                : null;
+    }
+}

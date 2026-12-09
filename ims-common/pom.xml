@@ -6,11 +6,13 @@
    File       : pom.xml
    Author     : Shaamil
    Created    : 2026-12-09
-   Purpose    : Module POM (Phase 0 skeleton). Shared component: event contracts, security helpers and error model.
-                Dependencies and build plugins are added when the module is
-                implemented (see IMPLEMENTATION_PLAN.md).
-   Design ref : CWK1 Fig. 2, TRD Section 5
-   Traces to  : S-4, NFR-Q2
+   Purpose    : Shared component (plain jar, auto-configured). Holds ONLY
+                event contracts, security helpers, the audit publisher and the
+                error model. Web, security and AMQP dependencies are optional
+                so the reactive api-gateway can reuse JwtService without the
+                servlet stack; each auto-configuration is gated on its classes.
+   Design ref : CWK1 Fig. 2 (shared component), TRD Section 5
+   Traces to  : S-4, FR4, FR15, NFR-Q2
   ============================================================================
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -29,4 +31,66 @@
 
     <name>ims-common</name>
     <description>Shared component: event contracts, security helpers and error model.</description>
+
+    <dependencies>
+        <!-- Core: auto-configuration support, logging, Jackson 3 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jackson</artifactId>
+        </dependency>
+
+        <!-- JWT parsing (HS256). jjwt-jackson uses Jackson 2 internally; see ADR-P2 -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Optional: present in servlet services, absent in the reactive gateway -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Tests -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>
