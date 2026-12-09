@@ -10,7 +10,7 @@
  *               confirmation happens once, a confirmed report is final.
  *               Findings and diagnosis are clinical text and never logged.
  *  Design ref : CWK1 Fig. 3 (DiagnosticReport.confirm), Fig. 5, TRD 7.8
- *  Traces to  : FR9
+ *  Traces to  : FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.domain;

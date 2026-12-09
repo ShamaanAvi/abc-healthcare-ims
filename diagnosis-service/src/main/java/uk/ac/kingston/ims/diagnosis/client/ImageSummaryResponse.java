@@ -9,7 +9,7 @@
  *               service reads. Other JSON fields are ignored, so imaging can
  *               add fields without breaking diagnosis (tolerant reader).
  *  Design ref : TRD 7.6, 7.8
- *  Traces to  : FR9
+ *  Traces to  : FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.client;

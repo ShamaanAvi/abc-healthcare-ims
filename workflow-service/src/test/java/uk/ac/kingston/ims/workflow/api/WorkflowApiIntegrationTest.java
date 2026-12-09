@@ -9,7 +9,7 @@
  *               task (unique sourceEventId), the timeline endpoint orders
  *               and protects tasks, and consultations obey their roles.
  *  Design ref : TRD 7.7, TRD 15
- *  Traces to  : FR4, FR7, FR8, FR16, NFR1
+ *  Traces to  : FR4, FR7, FR12, FR16, NFR1
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.api;

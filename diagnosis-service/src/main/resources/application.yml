@@ -9,7 +9,7 @@
 #               report.confirmed, Eureka (also used to find imaging-service),
 #               seeds. Every value can be overridden by environment variables.
 #  Design ref : TRD 6, 7.8, 9 and 16
-#  Traces to  : FR9, NFR7
+#  Traces to  : FR8, FR9, NFR7
 # ============================================================================
 server:
   port: 8086

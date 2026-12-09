@@ -9,7 +9,7 @@
  *               modality come from imaging, one report per image, author-only
  *               revision, event contents, patient views of reports.
  *  Design ref : TRD 7.8, TRD 15
- *  Traces to  : FR4, FR7, FR9
+ *  Traces to  : FR4, FR7, FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.service;

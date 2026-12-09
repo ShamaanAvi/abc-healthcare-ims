@@ -8,7 +8,7 @@
  *  Purpose    : Spring Data repository for workflow tasks: a patient's tasks
  *               in time order and the idempotency lookup by source event.
  *  Design ref : TRD 7.7
- *  Traces to  : FR7, FR8, FR13
+ *  Traces to  : FR7, FR12, FR13
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.repository;

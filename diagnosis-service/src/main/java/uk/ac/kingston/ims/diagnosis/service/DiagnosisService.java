@@ -8,7 +8,7 @@
  *  Purpose    : Business operations of the diagnosis service: draft, revise
  *               and confirm reports, and read them with role-based views.
  *  Design ref : CWK1 Fig. 2 (IDiagnosisAPI), Fig. 5, TRD 7.8
- *  Traces to  : FR4, FR9, FR13
+ *  Traces to  : FR4, FR8, FR9, FR13
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.service;

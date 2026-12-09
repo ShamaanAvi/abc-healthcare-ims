@@ -7,7 +7,7 @@
  *  Created    : 2026-12-09
  *  Purpose    : JSON view of one workflow task (timeline entry).
  *  Design ref : TRD 7.7
- *  Traces to  : FR8
+ *  Traces to  : FR12
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.api;

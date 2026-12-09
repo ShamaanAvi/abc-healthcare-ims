@@ -8,7 +8,7 @@
  *  Purpose    : Kinds of clinical workflow task. Each one is billed with its
  *               own base cost (billing-service Tariff).
  *  Design ref : CWK1 Fig. 3 (TaskType), TRD 7.7
- *  Traces to  : FR8, FR10, FR16
+ *  Traces to  : FR7, FR10, FR16
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.domain;

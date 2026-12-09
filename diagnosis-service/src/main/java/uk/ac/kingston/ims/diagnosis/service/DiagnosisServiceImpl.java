@@ -11,7 +11,7 @@
  *               their own confirmed reports. Events after commit (ADR-P4).
  *               Findings and diagnosis are never logged.
  *  Design ref : CWK1 Fig. 5, TRD 7.8, TRD 9
- *  Traces to  : FR4, FR7, FR9, FR13, FR15
+ *  Traces to  : FR4, FR7, FR8, FR9, FR13, FR15
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.service;
@@ -96,7 +96,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         }
         ImageSummaryResponse image = fetchImage(imageId);
         DiagnosticReport report = DiagnosticReport.draft(image.patientId(), imageId, image.modality(),
-                staffId(caller), findings.trim(), diagnosis.trim());
+                staffId(caller), findings.trim(), diagnosis.trim()); // Traces: FR8 (DRAFT, linked to image and patient)
         try {
             report = reportRepository.save(report);
         } catch (DataIntegrityViolationException concurrentDraft) { // unique image_id

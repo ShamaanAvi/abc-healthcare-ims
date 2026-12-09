@@ -9,7 +9,7 @@
  *               draft, revise, confirm, list, read and the pending queue,
  *               with role checks. All rules live in DiagnosisService.
  *  Design ref : CWK1 Fig. 2 (IDiagnosisAPI), Fig. 5, Table 12, TRD 7.8
- *  Traces to  : FR4, FR9, FR13
+ *  Traces to  : FR4, FR8, FR9, FR13
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.api;

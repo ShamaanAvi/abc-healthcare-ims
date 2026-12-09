@@ -9,7 +9,7 @@
  *               mapping, idempotency, TaskRecordedEvent contents,
  *               consultation checks and patient ownership.
  *  Design ref : TRD 7.7, TRD 15
- *  Traces to  : FR4, FR7, FR8, FR16
+ *  Traces to  : FR4, FR7, FR12, FR16
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.service;

@@ -10,7 +10,7 @@
  *               5 on an empty database; the billing seed charges them). No
  *               events are published (TRD 10: deterministic seeds).
  *  Design ref : TRD 7.7, TRD 10, PRD Section 9
- *  Traces to  : FR7, FR8, NFR6
+ *  Traces to  : FR7, NFR6
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.seed;

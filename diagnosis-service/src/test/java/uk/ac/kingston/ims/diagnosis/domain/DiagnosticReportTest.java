@@ -8,7 +8,7 @@
  *  Purpose    : Unit tests of the report state rules on the entity itself:
  *               DRAFT to CONFIRMED once, a confirmed report is final.
  *  Design ref : CWK1 Fig. 3 (DiagnosticReport.confirm), TRD 7.8, TRD 15
- *  Traces to  : FR9
+ *  Traces to  : FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.domain;

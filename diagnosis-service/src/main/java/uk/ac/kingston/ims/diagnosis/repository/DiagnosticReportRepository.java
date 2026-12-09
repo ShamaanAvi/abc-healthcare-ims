@@ -8,7 +8,7 @@
  *  Purpose    : Spring Data repository for diagnostic reports: lookups by
  *               image, patient and status, and the doctor's pending queue.
  *  Design ref : TRD 7.8
- *  Traces to  : FR9, FR13
+ *  Traces to  : FR8, FR9, FR13
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.repository;

@@ -77,7 +77,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 - [x] **6.1** patient-service clients: `WorkflowClient`, `DiagnosisClient`, `BillingClient`. `PatientHistoryService` with parallel calls, timeouts, merge, sort, `partial` flag. `PatientHistoryController`.
 - [x] **6.2** Tests: merge order asc/desc; partial result when billing client throws.
 - [x] **6.3** audit-service: `AuditRecord` append-only, listener on `audit.#`, query endpoint with filters.
-- [ ] **6.4** Fill `docs/traceability.md` for all FRs (FR → class → endpoint → test).
+- [x] **6.4** Fill `docs/traceability.md` for all FRs (FR → class → endpoint → test).
 
 **Gate 6:** History for patient 100000 shows date-ordered upload/review/confirmation entries with charges and correct total; audit endpoint lists READ and DENIED events.
 

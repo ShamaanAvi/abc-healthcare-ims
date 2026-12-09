@@ -10,7 +10,7 @@
  *               radiologist cannot attach a report to the wrong patient.
  *               The caller's JWT is forwarded by TokenRelay.
  *  Design ref : CWK1 Fig. 2 (IImagingAPI), Fig. 5, TRD 7.8, TRD 8
- *  Traces to  : FR9
+ *  Traces to  : FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.client;

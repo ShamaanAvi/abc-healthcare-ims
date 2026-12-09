@@ -10,7 +10,7 @@
  *               report is the record, the event only drives timeline and
  *               billing (outbox pattern noted as future work).
  *  Design ref : TRD 9, TRD 16
- *  Traces to  : FR7, FR9
+ *  Traces to  : FR7, FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.messaging;

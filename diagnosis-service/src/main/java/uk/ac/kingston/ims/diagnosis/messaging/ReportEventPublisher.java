@@ -8,7 +8,7 @@
  *  Purpose    : Outbound event port: announces drafted and confirmed reports
  *               (IDs and modality only, never findings) to the workflow.
  *  Design ref : CWK1 Fig. 5, TRD 7.8, TRD 9
- *  Traces to  : FR7, FR9
+ *  Traces to  : FR7, FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.messaging;

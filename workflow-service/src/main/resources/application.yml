@@ -10,7 +10,7 @@
 #               task.recorded, Eureka (also used to find patient-service),
 #               seeds. Every value can be overridden by environment variables.
 #  Design ref : TRD 6, 7.7, 9 and 16
-#  Traces to  : FR7, FR8, FR16, NFR4, NFR7
+#  Traces to  : FR7, FR12, FR16, NFR4, NFR7
 # ============================================================================
 server:
   port: 8085

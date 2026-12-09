@@ -7,7 +7,7 @@
  *  Created    : 2026-12-09
  *  Purpose    : Body of PUT /api/reports/{id} (revise a draft).
  *  Design ref : TRD 7.8
- *  Traces to  : FR9
+ *  Traces to  : FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.api;

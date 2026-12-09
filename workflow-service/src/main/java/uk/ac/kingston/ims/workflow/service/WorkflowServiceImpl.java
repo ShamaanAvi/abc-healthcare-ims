@@ -10,7 +10,7 @@
  *               patient's timeline. Announces every task with
  *               TaskRecordedEvent after the commit (ADR-P4).
  *  Design ref : CWK1 Fig. 4 and 5, TRD 7.7, TRD 9
- *  Traces to  : FR4, FR7, FR8, FR13, FR15, FR16
+ *  Traces to  : FR4, FR7, FR12, FR13, FR15, FR16
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.service;
@@ -137,7 +137,7 @@ public class WorkflowServiceImpl implements WorkflowService {
         patientAccessGuard.checkAccess(effectivePatientId, RESOURCE_TYPE, LIST_RESOURCE_ID); // Traces: FR4
         List<WorkflowTask> tasks = oldestFirst
                 ? taskRepository.findByPatientIdOrderByTimestampAsc(effectivePatientId)
-                : taskRepository.findByPatientIdOrderByTimestampDesc(effectivePatientId); // Traces: FR8
+                : taskRepository.findByPatientIdOrderByTimestampDesc(effectivePatientId); // Traces: FR12
         audit(AuditAction.READ, LIST_RESOURCE_ID, effectivePatientId); // Traces: FR15
         return tasks;
     }

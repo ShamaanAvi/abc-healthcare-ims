@@ -11,7 +11,7 @@
  *               are published (TRD 10: deterministic seeds); the workflow and
  *               billing seeds hold the matching tasks and charges.
  *  Design ref : TRD 7.8, TRD 10, PRD Section 9
- *  Traces to  : FR9, NFR6
+ *  Traces to  : FR8, FR9, NFR6
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.seed;

@@ -7,7 +7,7 @@
  *  Created    : 2026-12-09
  *  Purpose    : Maps WorkflowTask entities to TaskResponse DTOs.
  *  Design ref : TRD 7.7
- *  Traces to  : FR8
+ *  Traces to  : FR12
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.api;

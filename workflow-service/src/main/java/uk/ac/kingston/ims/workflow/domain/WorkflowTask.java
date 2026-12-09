@@ -9,7 +9,7 @@
  *               consultation). Immutable once recorded. sourceEventId makes
  *               event handling idempotent: a redelivered event finds its task.
  *  Design ref : CWK1 Fig. 3 (WorkflowTask), TRD 7.7
- *  Traces to  : FR7, FR8, FR16
+ *  Traces to  : FR7, FR16
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.domain;

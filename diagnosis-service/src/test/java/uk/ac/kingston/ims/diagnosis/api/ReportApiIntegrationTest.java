@@ -9,7 +9,7 @@
  *               revise after confirmation (409), one report per image,
  *               pending queue, patient views and role checks.
  *  Design ref : CWK1 Fig. 5, TRD 7.8, TRD 15
- *  Traces to  : FR4, FR9, NFR1
+ *  Traces to  : FR4, FR8, FR9, NFR1
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.api;

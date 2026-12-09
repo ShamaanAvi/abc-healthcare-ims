@@ -9,7 +9,7 @@
  *               a patient's care timeline, one task, and manual
  *               consultations. All rules live in WorkflowService.
  *  Design ref : CWK1 Fig. 2 (IWorkflowAPI), Table 12, TRD 7.7
- *  Traces to  : FR4, FR8, FR16
+ *  Traces to  : FR4, FR12, FR16
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.api;
@@ -52,7 +52,7 @@ public class WorkflowController {
     }
 
     /**
-     * A patient's tasks in time order (FR8). A PATIENT caller may omit
+     * A patient's tasks in time order (FR12 timeline). A PATIENT caller may omit
      * patientId and only ever sees their own.
      *
      * @param patientId patient ID (required for staff)

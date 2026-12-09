@@ -8,7 +8,7 @@
  *  Purpose    : Registers the declarative ImagingClient (load-balanced
  *               through Eureka; TokenRelay added by ims-common).
  *  Design ref : TRD 8
- *  Traces to  : FR9
+ *  Traces to  : FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.config;

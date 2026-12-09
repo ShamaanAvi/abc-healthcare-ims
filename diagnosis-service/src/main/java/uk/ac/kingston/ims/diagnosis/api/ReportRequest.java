@@ -9,7 +9,7 @@
  *               patient and modality are not accepted from the client: they
  *               come from the image.
  *  Design ref : TRD 7.8
- *  Traces to  : FR9
+ *  Traces to  : FR8, FR9
  * ============================================================================
  */
 package uk.ac.kingston.ims.diagnosis.api;

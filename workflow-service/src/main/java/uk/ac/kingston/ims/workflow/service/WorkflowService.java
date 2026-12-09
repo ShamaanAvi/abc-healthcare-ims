@@ -9,7 +9,7 @@
  *               events into tasks (idempotently), record consultations and
  *               show a patient's care timeline.
  *  Design ref : CWK1 Fig. 2 (IWorkflowAPI), Fig. 4 and 5, TRD 7.7
- *  Traces to  : FR7, FR8, FR13, FR16
+ *  Traces to  : FR7, FR12, FR13, FR16
  * ============================================================================
  */
 package uk.ac.kingston.ims.workflow.service;
