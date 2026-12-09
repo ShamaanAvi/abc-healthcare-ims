@@ -6,9 +6,11 @@
 #  Created    : 2026-12-09
 #  Purpose    : One-command start of the whole system: PostgreSQL (eight
 #               databases), RabbitMQ, the Eureka registry, the API gateway and
-#               the business services. Further services and the web client are
+#               the business services, image storage (volume, or MinIO with
+#               profile s3). Further services and the web client are
 #               added phase by phase.
-#  Design ref : CWK1 Fig. 2 and AWS deployment view, TRD Section 14, ADR-P3
+#  Design ref : CWK1 Fig. 2 and AWS deployment view, TRD Section 14,
+#               ADR-P3, ADR-P5
 #  Traces to  : NFR9, S-2, S-3
 # ============================================================================
 # Usage:  cp .env.example .env  &&  docker compose up --build
@@ -198,6 +200,63 @@ services:
       start_period: 40s
     restart: unless-stopped
 
+  imaging-service:
+    build:
+      context: .
+      dockerfile: imaging-service/Dockerfile
+    image: ims/imaging-service
+    container_name: ims-imaging-service
+    environment:
+      <<: *spring-service-env
+      SEED_ENABLED: "true"
+      SPRING_PROFILES_ACTIVE: ${IMAGING_PROFILES:-}   # set to s3 to store images in MinIO
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-}
+    volumes:
+      - imagedata:/data/images            # LocalImageStorage root (default profile)
+      - ./seed/images:/seed/images:ro     # synthetic sample images for the seed
+    ports:
+      - "8084:8084"                   # dev only: Swagger UI at /swagger-ui.html
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  # Optional S3-compatible storage for images (Phase 4.5):
+  #   IMAGING_PROFILES=s3 docker compose --profile s3 up --build
+  # MinIO no longer publishes public community images (minio/minio is gone from
+  # Docker Hub), so this uses Chainguard's MinIO build. It has no shell, so there
+  # is no healthcheck; it runs as root only so it can write the fresh named
+  # volume (local demo profile, never deployed).
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: ims-minio
+    profiles: ["s3"]
+    user: "0:0"
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ims-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-minio-password}
+    ports:
+      - "9000:9000"                   # S3 API
+      - "9001:9001"                   # MinIO console
+    volumes:
+      - miniodata:/data
+    restart: unless-stopped
+
 volumes:
   pgdata:
   rabbitdata:
+  imagedata:
+  miniodata:
