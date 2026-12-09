@@ -5,15 +5,14 @@
  *  File       : roles.test.ts
  *  Author     : Shaamil
  *  Created    : 2026-12-09
- *  Purpose    : Unit tests for the role rules: landing pages, nav links and
- *               the patient ownership check.
+ *  Purpose    : Unit tests for the role rules: landing pages and nav links.
  *  Design ref : TRD 12, TRD 6
  *  Traces to  : FR4
  * ============================================================================
  */
 
 import { describe, expect, it } from 'vitest';
-import { isStaff, landingPathFor, navItemsFor } from './roles';
+import { landingPathFor, navItemsFor } from './roles';
 import { sessionFor } from '../test/renderWithProviders';
 
 describe('roles', () => {
@@ -31,11 +30,5 @@ describe('roles', () => {
       expect(navItemsFor(role).some((item) => item.to.startsWith('/admin'))).toBe(false);
     }
     expect(navItemsFor('PATIENT')).toEqual([{ to: '/me', label: 'My history' }]);
-  });
-
-  it('treats admin, doctor and radiologist as staff', () => {
-    expect(isStaff('DOCTOR')).toBe(true);
-    expect(isStaff('ADMIN')).toBe(true);
-    expect(isStaff('PATIENT')).toBe(false);
   });
 });

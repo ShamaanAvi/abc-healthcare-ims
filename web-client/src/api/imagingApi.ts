@@ -5,14 +5,13 @@
  *  File       : imagingApi.ts
  *  Author     : Shaamil
  *  Created    : 2026-12-09
- *  Purpose    : Calls to imaging-service: multipart upload, list, file download.
+ *  Purpose    : Calls to imaging-service: multipart upload, metadata, file download.
  *  Design ref : TRD 7.6, CWK1 Fig. 4 (upload sequence)
  *  Traces to  : FR5, FR6, FR13
  * ============================================================================
  */
 
 import { http } from './http';
-import type { PageResponse } from '../types/common';
 import type { ImageResponse, ImageUploadForm } from '../types/imaging';
 
 const BASE = '/api/images';
@@ -33,11 +32,6 @@ export async function uploadImage(file: File, form: ImageUploadForm): Promise<Im
     params.bodyPart = form.bodyPart.trim();
   }
   const { data } = await http.post<ImageResponse>(BASE, body, { params, timeout: UPLOAD_TIMEOUT_MS });
-  return data;
-}
-
-export async function listImages(patientId: number): Promise<PageResponse<ImageResponse>> {
-  const { data } = await http.get<PageResponse<ImageResponse>>(BASE, { params: { patientId, size: 100 } });
   return data;
 }
 

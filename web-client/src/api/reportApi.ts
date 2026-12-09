@@ -28,18 +28,8 @@ export async function confirmReport(id: number): Promise<ReportResponse> {
   return data;
 }
 
-export async function getReport(id: number): Promise<ReportResponse> {
-  const { data } = await http.get<ReportResponse>(`${BASE}/${id}`);
-  return data;
-}
-
 /** Draft reports waiting for a doctor, oldest first. */
 export async function listPendingReports(): Promise<ReportResponse[]> {
   const { data } = await http.get<ReportResponse[]>(`${BASE}/pending`);
-  return data;
-}
-
-export async function listReportsForPatient(patientId: number): Promise<ReportResponse[]> {
-  const { data } = await http.get<ReportResponse[]>(BASE, { params: { patientId } });
   return data;
 }

@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><!-- ABC Healthcare IMS favicon (CI7250 CWK2, Shaamil, 2026-12-09) --><rect width="32" height="32" rx="6" fill="#0f766e"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+<!--
+  ============================================================================
+   Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+   Module     : web-client
+   File       : public/favicon.svg
+   Author     : Shaamil
+   Created    : 2026-12-09
+   Purpose    : Browser tab icon (white cross on teal).
+   Design ref : TRD Section 12
+   Traces to  : FR14
+  ============================================================================
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0f766e"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>

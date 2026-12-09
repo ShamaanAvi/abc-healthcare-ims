@@ -15,7 +15,7 @@
 import { Route, Routes } from 'react-router';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { Layout } from './components/Layout';
-import { ROLES } from './types/common';
+import { ROLES, STAFF_ROLES } from './types/common';
 import { AccessDeniedPage } from './pages/AccessDeniedPage';
 import { AdminAuditPage } from './pages/AdminAuditPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
@@ -44,7 +44,7 @@ export function App() {
           <Route path="/admin/staff" element={<AdminStaffPage />} />
           <Route path="/admin/audit" element={<AdminAuditPage />} />
         </Route>
-        <Route element={<ProtectedRoute roles={['ADMIN', 'DOCTOR', 'RADIOLOGIST']} />}>
+        <Route element={<ProtectedRoute roles={STAFF_ROLES} />}>
           <Route path="/patients" element={<PatientSearchPage />} />
         </Route>
         <Route element={<ProtectedRoute roles={ROLES} />}>

@@ -34,11 +34,6 @@ export async function searchPatients(query: string, page = 0, size = 20): Promis
   return data;
 }
 
-export async function getPatient(id: number): Promise<PatientResponse> {
-  const { data } = await http.get<PatientResponse>(`${BASE}/${id}`);
-  return data;
-}
-
 export async function createPatient(request: CreatePatientRequest): Promise<PatientResponse> {
   const { data } = await http.post<PatientResponse>(BASE, request);
   return data;

@@ -16,7 +16,7 @@
 export const ROLES = ['ADMIN', 'DOCTOR', 'RADIOLOGIST', 'PATIENT'] as const;
 export type Role = (typeof ROLES)[number];
 
-/** Staff roles: may look up any patient. */
+/** Staff roles: may look up any patient (route /patients). */
 export const STAFF_ROLES: readonly Role[] = ['ADMIN', 'DOCTOR', 'RADIOLOGIST'];
 
 /** Standard error body returned by every service and the gateway (TRD 11). */

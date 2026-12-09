@@ -6,14 +6,14 @@
  *  Author     : Shaamil
  *  Created    : 2026-12-09
  *  Purpose    : Role rules for the UI: each role's landing page and nav links
- *               (switch on the role), and who counts as staff. The server
+ *               (switch on the role). The server
  *               enforces the same rules; this only shapes the screens.
  *  Design ref : TRD 12 (role-aware nav bar), TRD 6, CWK1 Table 12
  *  Traces to  : FR4
  * ============================================================================
  */
 
-import { STAFF_ROLES, type Role } from '../types/common';
+import type { Role } from '../types/common';
 import type { Session } from '../types/auth';
 
 export interface NavItem {
@@ -69,10 +69,5 @@ export function navItemsFor(role: Role): NavItem[] {
     case 'PATIENT':
       return [{ to: '/me', label: 'My history' }];
   }
-}
-
-/** @returns true for ADMIN, DOCTOR and RADIOLOGIST */
-export function isStaff(role: Role): boolean {
-  return STAFF_ROLES.includes(role);
 }
 
