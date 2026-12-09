@@ -5,14 +5,26 @@
 #  Author     : Shaamil
 #  Created    : 2026-12-09
 #  Purpose    : One-command start of the whole system: PostgreSQL (eight
-#               databases), RabbitMQ, the Eureka registry and the API gateway.
-#               Business services and the web client are added phase by phase.
+#               databases), RabbitMQ, the Eureka registry, the API gateway and
+#               the business services. Further services and the web client are
+#               added phase by phase.
 #  Design ref : CWK1 Fig. 2 and AWS deployment view, TRD Section 14, ADR-P3
 #  Traces to  : NFR9, S-2, S-3
 # ============================================================================
 # Usage:  cp .env.example .env  &&  docker compose up --build
 
 name: ims
+
+# Environment shared by every Spring business service (merged with <<: *spring-service-env)
+x-spring-service-env: &spring-service-env
+  DB_HOST: postgres
+  DB_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  RABBIT_HOST: rabbitmq
+  RABBIT_USER: ${RABBITMQ_DEFAULT_USER:?set RABBITMQ_DEFAULT_USER in .env}
+  RABBIT_PASSWORD: ${RABBITMQ_DEFAULT_PASS:?set RABBITMQ_DEFAULT_PASS in .env}
+  EUREKA_URL: http://discovery-server:8761/eureka/
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
 
 services:
 
@@ -100,6 +112,34 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+    restart: unless-stopped
+
+  # ---- business services ----------------------------------------------------
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    image: ims/auth-service
+    container_name: ims-auth-service
+    environment:
+      <<: *spring-service-env
+      SEED_ENABLED: "true"
+    ports:
+      - "8081:8081"                   # dev only: Swagger UI at /swagger-ui.html
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
     restart: unless-stopped
 
 volumes:

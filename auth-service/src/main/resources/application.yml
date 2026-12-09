@@ -1,0 +1,64 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : auth-service
+#  File       : application.yml
+#  Author     : Shaamil
+#  Created    : 2026-12-09
+#  Purpose    : auth-service settings: port 8081, own database auth_db,
+#               RabbitMQ for audit events, Eureka registration, JWT secret and
+#               lifetime, login as the only public path, demo seed users.
+#               Every value can be overridden by environment variables.
+#  Design ref : TRD 6, 7.3, 10 and 16
+#  Traces to  : FR4, NFR1, NFR7, S-3
+# ============================================================================
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/auth_db
+    username: ${DB_USER:ims}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update          # prototype only; Flyway migrations are future work
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+
+ims:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiry: 60m                 # NFR1
+  security:
+    public-paths:
+      - /api/auth/login
+  seed:
+    enabled: ${SEED_ENABLED:true}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"

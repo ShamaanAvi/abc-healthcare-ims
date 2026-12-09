@@ -40,3 +40,61 @@ OPTIONS {{gateway}}/api/patients
 Origin: http://localhost:5173
 Access-Control-Request-Method: GET
 Access-Control-Request-Headers: Authorization
+
+### ---------------------------------------------------------------------------
+### Phase 2: auth-service (seed users from PRD Section 9, DEMO-ONLY passwords)
+### ---------------------------------------------------------------------------
+
+### FR4: log in as admin -> 200 {token, expiresAt, userId, username, role, personId}
+# @name adminLogin
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{"username": "admin", "password": "Admin@123"}
+
+###
+@adminToken = {{adminLogin.response.body.$.token}}
+
+### FR4: the token is accepted by the gateway and auth-service
+GET {{gateway}}/api/auth/me
+Authorization: Bearer {{adminToken}}
+
+### FR4: log in as a patient (personId 100000)
+# @name paulLogin
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{"username": "paul.patient", "password": "Patient@123"}
+
+### FR4: wrong password -> 401 "Invalid username or password"
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{"username": "admin", "password": "wrong"}
+
+### FR4: missing fields -> 400 with fieldErrors
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{}
+
+### Internal endpoints are NOT routed by the gateway -> 404
+POST {{gateway}}/internal/users
+Authorization: Bearer {{adminToken}}
+
+### ---- Internal (service-to-service) endpoints, called directly on :8081 in dev ----
+@auth = http://localhost:8081
+
+### FR1/FR3: create a login (ADMIN) -> 201; repeat -> 409
+POST {{auth}}/internal/users
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"username": "demo.patient", "password": "Demo@1234", "role": "PATIENT", "personId": 100099}
+
+### FR2: disable that login -> 204; logging in as demo.patient then gives 401 "Account is disabled"
+PUT {{auth}}/internal/users/person/100099/disable
+Authorization: Bearer {{adminToken}}
+
+### NFR7: OpenAPI document (Swagger UI at http://localhost:8081/swagger-ui.html)
+GET {{auth}}/v3/api-docs
