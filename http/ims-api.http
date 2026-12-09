@@ -98,3 +98,152 @@ Authorization: Bearer {{adminToken}}
 
 ### NFR7: OpenAPI document (Swagger UI at http://localhost:8081/swagger-ui.html)
 GET {{auth}}/v3/api-docs
+
+### ---------------------------------------------------------------------------
+### Phase 3: patient-service and staff-service (run the admin login above first)
+### ---------------------------------------------------------------------------
+
+### FR1: register a patient and their login (ADMIN) -> 201, id >= 100000, Location header
+# @name newPatient
+POST {{gateway}}/api/patients
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Demo Patient",
+  "address": {"line1": "10 Example Road", "city": "Kingston", "postcode": "KT1 2AB", "country": "UK"},
+  "dateOfBirth": "1988-08-08",
+  "email": "demo.patient@example.test",
+  "phone": "020 7946 0100",
+  "nhsNumber": "9990000042",
+  "conditions": ["Asthma"],
+  "username": "demo.patient2",
+  "password": "Demo@1234"
+}
+
+###
+@newPatientId = {{newPatient.response.body.$.id}}
+
+### FR1: same username again -> 409 (patient row is compensated, count unchanged)
+POST {{gateway}}/api/patients
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"fullName": "Dup", "address": {"line1": "1 Road", "city": "Kingston", "postcode": "KT1 1AA", "country": "UK"},
+ "dateOfBirth": "1990-01-01", "email": "dup@example.test", "username": "demo.patient2", "password": "Demo@1234"}
+
+### FR1: the new patient can log in
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo.patient2", "password": "Demo@1234"}
+
+### FR13: list active patients, newest first (staff)
+GET {{gateway}}/api/patients?page=0&size=20&sort=createdAt,desc
+Authorization: Bearer {{adminToken}}
+
+### FR13: search by name fragment
+GET {{gateway}}/api/patients?q=priya
+Authorization: Bearer {{adminToken}}
+
+### FR13: search by patient ID
+GET {{gateway}}/api/patients?q=100002
+Authorization: Bearer {{adminToken}}
+
+### FR13: sort by a field that is not allowed -> 400
+GET {{gateway}}/api/patients?sort=nhsNumber,asc
+Authorization: Bearer {{adminToken}}
+
+### FR4: read one patient (READ audit event)
+GET {{gateway}}/api/patients/{{newPatientId}}
+Authorization: Bearer {{adminToken}}
+
+### FR1: update a patient (ADMIN)
+PUT {{gateway}}/api/patients/{{newPatientId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Demo Patient Updated",
+  "address": {"line1": "11 Example Road", "city": "Kingston", "postcode": "KT1 2AB", "country": "UK"},
+  "dateOfBirth": "1988-08-08",
+  "email": "demo.patient@example.test",
+  "conditions": ["Asthma", "Hypertension"]
+}
+
+### FR11: active patient count (ADMIN)
+GET {{gateway}}/api/patients/count
+Authorization: Bearer {{adminToken}}
+
+### Existence check used by other services -> {exists, active}
+GET {{gateway}}/api/patients/{{newPatientId}}/exists
+Authorization: Bearer {{adminToken}}
+
+### FR2: delete (deactivate) the patient -> 204; count drops by one, their login is disabled
+DELETE {{gateway}}/api/patients/{{newPatientId}}
+Authorization: Bearer {{adminToken}}
+
+### FR4: a patient reads their own record -> 200
+@paulToken = {{paulLogin.response.body.$.token}}
+GET {{gateway}}/api/patients/100000
+Authorization: Bearer {{paulToken}}
+
+### FR4, NFR2: a patient reads ANOTHER patient -> 403 and AuditEvent(DENIED) on audit.patient-service
+GET {{gateway}}/api/patients/100001
+Authorization: Bearer {{paulToken}}
+
+### FR4: a patient cannot list patients -> 403
+GET {{gateway}}/api/patients
+Authorization: Bearer {{paulToken}}
+
+### FR3: register a radiologist and their login (ADMIN) -> 201, id >= 500000, canConfirmReports false
+# @name newStaff
+POST {{gateway}}/api/staff
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "staffType": "RADIOLOGIST",
+  "fullName": "Demo Radiologist",
+  "email": "demo.radiologist@example.test",
+  "registrationNumber": "GMC0000099",
+  "department": "Radiology",
+  "specialisation": "Neuroradiology",
+  "username": "demo.radiologist",
+  "password": "Demo@1234"
+}
+
+###
+@newStaffId = {{newStaff.response.body.$.id}}
+
+### FR3: unknown staff type -> 400
+POST {{gateway}}/api/staff
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"staffType": "NURSE", "fullName": "X", "email": "x@example.test", "registrationNumber": "X1",
+ "username": "x.nurse", "password": "Demo@1234"}
+
+### FR3: list staff, optionally ?type=DOCTOR or ?type=RADIOLOGIST (ADMIN)
+GET {{gateway}}/api/staff?type=RADIOLOGIST
+Authorization: Bearer {{adminToken}}
+
+### FR3: one staff member (staff roles)
+GET {{gateway}}/api/staff/500000
+Authorization: Bearer {{adminToken}}
+
+### FR3: update a staff member (ADMIN)
+PUT {{gateway}}/api/staff/{{newStaffId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"fullName": "Demo Radiologist", "email": "demo.radiologist@example.test", "department": "Imaging",
+ "specialisation": "Thoracic imaging"}
+
+### FR11: staff counts {doctors, radiologists, total} (ADMIN)
+GET {{gateway}}/api/staff/count
+Authorization: Bearer {{adminToken}}
+
+### FR3: delete (deactivate) the staff member -> 204, login disabled
+DELETE {{gateway}}/api/staff/{{newStaffId}}
+Authorization: Bearer {{adminToken}}

@@ -44,11 +44,11 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 
 ## Phase 3: Patient and staff services (registration, IDs, counts)
 
-- [ ] **3.1** patient-service domain: `Person` (`@MappedSuperclass`), `Address` (`@Embeddable`), `Patient` (sequence from 100000), `PatientStatus`. Repository with name search.
-- [ ] **3.2** `PatientService`/`PatientServiceImpl`: create (+`AuthClient.createUser`, compensation on failure), get, search, update, deactivate (+disable login), count. `AuthClient` HTTP interface + `TokenRelay`.
-- [ ] **3.3** `PatientController` + ownership rule + audit READ/CREATE/UPDATE/DELETE/DENIED. `/exists` endpoint. Unit tests (create, compensation, deactivate, ownership denial).
-- [ ] **3.4** staff-service: `Person`, `MedicalStaff` (abstract, single table), `Doctor`, `Radiologist`, `StaffFactory` (`switch`), service, controller, count, seeds 500000/500001, tests for `canConfirmReports()` polymorphism.
-- [ ] **3.5** Seed patients 100000 to 100002. Add requests to `http/ims-api.http`.
+- [x] **3.1** patient-service domain: `Person` (`@MappedSuperclass`), `Address` (`@Embeddable`), `Patient` (sequence from 100000), `PatientStatus`. Repository with name search.
+- [x] **3.2** `PatientService`/`PatientServiceImpl`: create (+`AuthClient.createUser`, compensation on failure), get, search, update, deactivate (+disable login), count. `AuthClient` HTTP interface + `TokenRelay`.
+- [x] **3.3** `PatientController` + ownership rule + audit READ/CREATE/UPDATE/DELETE/DENIED. `/exists` endpoint. Unit tests (create, compensation, deactivate, ownership denial).
+- [x] **3.4** staff-service: `Person`, `MedicalStaff` (abstract, single table), `Doctor`, `Radiologist`, `StaffFactory` (`switch`), service, controller, count, seeds 500000/500001, tests for `canConfirmReports()` polymorphism.
+- [x] **3.5** Seed patients 100000 to 100002. Add requests to `http/ims-api.http`.
 
 **Gate 3:** As admin via gateway: create patient → ID ≥ 100000, login works for new patient; delete → count decreases; patient token on another patient's ID → 403 and DENIED audit event published (visible in RabbitMQ).
 

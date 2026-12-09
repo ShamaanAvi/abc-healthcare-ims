@@ -106,6 +106,15 @@ class PatientApiIntegrationTest {
     }
 
     @Test
+    void search_sortFieldAndDirection_followsTrdFormat() throws Exception {
+        mockMvc.perform(get("/api/patients?sort=id,asc").header(HttpHeaders.AUTHORIZATION, TestTokens.doctor()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(100000));
+        mockMvc.perform(get("/api/patients?sort=id,sideways").header(HttpHeaders.AUTHORIZATION, TestTokens.doctor()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void search_byNameFragment_findsSeedPatient() throws Exception {
         mockMvc.perform(get("/api/patients?q=priya").header(HttpHeaders.AUTHORIZATION, TestTokens.doctor()))
                 .andExpect(status().isOk())

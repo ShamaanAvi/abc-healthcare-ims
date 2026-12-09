@@ -49,7 +49,7 @@ public class PatientController {
 
     /** Fields a client may sort by; anything else is a 400. */
     static final Set<String> SORTABLE_FIELDS = Set.of("id", "fullName", "createdAt", "dateOfBirth");
-    static final String DEFAULT_SORT = "createdAt";
+    static final String DEFAULT_SORT = "createdAt,desc";
     static final int DEFAULT_PAGE_SIZE = 20;
     static final int MAX_PAGE_SIZE = 100;
 
@@ -81,11 +81,10 @@ public class PatientController {
     /**
      * Lists or searches active patients (FR13).
      *
-     * @param query     name fragment or patient ID, optional
-     * @param page      zero-based page
-     * @param size      page size, 1 to 100
-     * @param sort      sort field, one of {@link #SORTABLE_FIELDS}
-     * @param direction asc or desc
+     * @param query name fragment or patient ID, optional
+     * @param page  zero-based page
+     * @param size  page size, 1 to 100
+     * @param sort  {@code field,direction}, field one of {@link #SORTABLE_FIELDS}, e.g. {@code createdAt,desc}
      * @return one page of patients
      */
     @GetMapping
@@ -95,15 +94,26 @@ public class PatientController {
             @RequestParam(name = "q", required = false) String query,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "" + DEFAULT_PAGE_SIZE) @Min(1) @Max(MAX_PAGE_SIZE) int size,
-            @RequestParam(defaultValue = DEFAULT_SORT) String sort,
-            @RequestParam(defaultValue = "desc") String direction) {
-        if (!SORTABLE_FIELDS.contains(sort)) {
-            throw new ValidationException("sort must be one of " + SORTABLE_FIELDS);
-        }
-        Sort.Direction sortDirection = Sort.Direction.fromOptionalString(direction)
-                .orElseThrow(() -> new ValidationException("direction must be asc or desc"));
-        PageRequest pageable = PageRequest.of(page, size, Sort.by(sortDirection, sort));
+            @RequestParam(defaultValue = DEFAULT_SORT) String sort) {
+        PageRequest pageable = PageRequest.of(page, size, parseSort(sort));
         return PatientMapper.toPageResponse(patientService.searchPatients(query, pageable));
+    }
+
+    /**
+     * @param sort {@code field} or {@code field,asc|desc}
+     * @return the Spring Data sort (descending when no direction is given)
+     * @throws ValidationException for an unknown field or direction (400)
+     */
+    static Sort parseSort(String sort) {
+        String[] parts = sort.split(",", -1);
+        String field = parts[0].trim();
+        if (parts.length > 2 || !SORTABLE_FIELDS.contains(field)) {
+            throw new ValidationException("sort must be field,direction with field one of " + SORTABLE_FIELDS);
+        }
+        Sort.Direction direction = parts.length == 1 ? Sort.Direction.DESC
+                : Sort.Direction.fromOptionalString(parts[1].trim())
+                        .orElseThrow(() -> new ValidationException("sort direction must be asc or desc"));
+        return Sort.by(direction, field);
     }
 
     /**

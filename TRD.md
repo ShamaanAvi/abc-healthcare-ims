@@ -153,6 +153,8 @@ Supporting classes added during Phase 1 (helpers around the contracts above; no 
 | `error.DownstreamServiceException` | 502 when another IMS service fails (e.g. patient compensation) |
 | `error.UnauthorizedException` | 401 for failed logins ("Invalid username or password", "Account is disabled"); added in Phase 2 |
 | `config.ImsOpenApiAutoConfiguration` | OpenAPI title + "Bearer JWT" security scheme for Swagger UI in every service (active only when springdoc is present); added in Phase 2 |
+| `config.ImsHttpClientAutoConfiguration` | `RestClientHttpServiceGroupConfigurer` that adds `TokenRelay` to every HTTP Service Client group (Section 8); added in Phase 3 |
+| `web.PageResponse<T>` (record) | `{content, page, size, totalElements, totalPages}`: stable JSON for paged lists instead of serialising Spring's `Page`; added in Phase 3 |
 | `web.CorrelationId`, `web.CorrelationIdFilter` | `X-Correlation-Id` header / MDC key; servlet filter binding it to logs |
 | `config.ImsJwtAutoConfiguration`, `ImsWebAutoConfiguration`, `ImsSecurityAutoConfiguration`, `ImsAuditAutoConfiguration` | the auto-configurations listed in the imports file, each gated on its classes so the reactive gateway only gets `JwtService` |
 
@@ -234,6 +236,15 @@ Domain:
 | GET | `/api/patients/{id}/history` | ADMIN, DOCTOR, RADIOLOGIST, PATIENT(own) | API composition, see 7.4.1 |
 | GET | `/api/patients/{id}/exists` | any staff (internal use) | `{exists, active}` |
 
+As implemented (Phase 3):
+- Layers: `api` (`PatientController`, `PatientMapper`, request/response records `CreatePatientRequest`, `UpdatePatientRequest`, `AddressRequest`, `PatientResponse`, `AddressResponse`, `PatientCountResponse`, `PatientExistsResponse`), `service` (`PatientService` / `PatientServiceImpl`, `AuthClientErrors`), `repository` (`PatientRepository`), `client` (`AuthClient`, `CreateUserRequest`, `UserAccountResponse`), `config` (`HttpClientsConfig`), `seed` (`SeedPatientsRunner`). Lists return `PageResponse<PatientResponse>`.
+- `Patient` also has `updateDetails(...)` and `MAX_CONDITIONS = 20` (`addCondition` ignores blanks and duplicates; over the limit is 400). Conditions are an ordered `@ElementCollection` in table `patient_condition`.
+- Create is a two-step saga: the row is saved first (its ID is needed for the login), then `AuthClient.createUser`. On failure the row is deleted. A taken username stays **409** for the caller and a rejected login 400; anything else (auth down, timeout) is **502**. CREATE is audited only after both steps succeed.
+- Delete calls `AuthClient.disableUser` **before** `deactivate()`, so an auth outage changes nothing (502) instead of leaving an inactive patient with a working login. A 404 from auth (no login) is tolerated.
+- `GET /api/patients`: `q` matches a name fragment (any case) or, when all digits, an exact patient ID (FR13). `sort=field,dir` with field one of `id, fullName, createdAt, dateOfBirth` (default `createdAt,desc`); other fields give 400. `size` 1 to 100.
+- `GET /api/patients/{id}`: the ownership check runs before the lookup, so a patient cannot probe whether other IDs exist (always 403). READ is audited; UPDATE after commit; DELETE after the login is disabled.
+- `/history` is added in Phase 6.
+
 #### 7.4.1 History composition (`PatientHistoryService`)
 
 1. Authorise (ownership rule).
@@ -254,6 +265,13 @@ Domain: `Person` (same mapped superclass shape, own copy in this service or from
 | PUT | `/api/staff/{id}` | ADMIN |
 | DELETE | `/api/staff/{id}` | ADMIN (deactivate + disable login) |
 | GET | `/api/staff/count` | ADMIN, `{doctors, radiologists, total}` |
+
+As implemented (Phase 3):
+- Classes: `domain` (`Person`, `Address` own copies, `MedicalStaff`, `Doctor`, `Radiologist`, `StaffType {DOCTOR, RADIOLOGIST}` with `entityClass()`, `StaffStatus {ACTIVE, INACTIVE}`), `repository.MedicalStaffRepository` (JPQL `type(s) = :staffClass` for type filters and counts), `service` (`StaffFactory`, `StaffService` / `StaffServiceImpl`, `StaffCount`, `AuthClientErrors`), `api` (`StaffController`, `StaffMapper`, `CreateStaffRequest`, `UpdateStaffRequest`, `AddressRequest`, `StaffResponse`, `AddressResponse`, `StaffCountResponse`), `client.AuthClient`, `config.HttpClientsConfig`, `seed.SeedStaffRunner`.
+- `MedicalStaff` (table `medical_staff`) also declares abstract `getStaffType()`, `getSpecialisation()` and `updateSpecialisation(String)`, so mappers and updates never need `instanceof`. `StaffResponse` includes `canConfirmReports`.
+- `CreateStaffRequest` uses one `specialisation` field, stored as `specialty` (doctor) or `subSpecialty` (radiologist). `registrationNumber` is unique (409 if repeated) and cannot be changed by PUT.
+- The login role equals the staff type (`DOCTOR` / `RADIOLOGIST`) and `personId` is the staff ID. Create and delete use the same compensation and ordering as patient-service.
+- `GET /api/staff` returns `PageResponse<StaffResponse>` ordered by name; `type` outside DOCTOR / RADIOLOGIST is 400. Seeds: Dana Demo-Doctor 500000, Raj Demo-Radiologist 500001 (synthetic).
 
 ### 7.6 imaging-service (8084, db `imaging_db`)
 
@@ -368,6 +386,8 @@ public interface PatientClient {
 Register with `@ImportHttpServices(group = "patient", types = PatientClient.class)` and configure base URL `http://patient-service` with a `@LoadBalanced RestClient.Builder` (or set `spring.http.serviceclient.patient.base-url`). Add `TokenRelay` interceptor so the caller's JWT is forwarded. Set connect/read timeouts (2 s / 3 s). If HTTP Service Client auto-config is awkward, build proxies manually with `HttpServiceProxyFactory` + `RestClientAdapter`; keep the interface the same.
 
 Clients to create: `AuthClient` (patient, staff), `PatientClient` (imaging), `ImagingClient` (diagnosis), `WorkflowClient`, `DiagnosisClient`, `BillingClient` (patient).
+
+As implemented (Phase 3, Boot 4.1 / Cloud 2025.1): each service registers its clients with `@ImportHttpServices(group = "<eureka-service-id>", types = ...)` in `config.HttpClientsConfig`. Spring Cloud's `LoadBalancerRestClientHttpServiceGroupConfigurer` load-balances every group, and a group without a base URL resolves to `http://<group name>` through Eureka, so no `@LoadBalanced` builder or base-url property is needed. Timeouts are set per group with `spring.http.serviceclient.<group>.connect-timeout: 2s` and `read-timeout: 3s`. `TokenRelay` is added to every group by `ims-common`'s `ImsHttpClientAutoConfiguration`. Each service keeps its own copy of the request/response records (services share JSON contracts, not code).
 
 ## 9. Messaging configuration
 
