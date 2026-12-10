@@ -25,5 +25,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     globals: true,
+    // Form tests type with user-event; on a busy machine (the whole Docker
+    // stack running) the patient form test can take over 15 s.
+    testTimeout: 30000,
   },
 });
