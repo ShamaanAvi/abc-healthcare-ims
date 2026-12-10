@@ -67,7 +67,9 @@ function Get-RegisteredApps {
 }
 
 $commit = (git rev-parse --short HEAD).Trim()
-$dirty = if (git status --porcelain --untracked-files=no) { '+dirty' } else { '' }
+# The results CSV is tracked and appended to by every run, so it is not
+# counted as a change to the code under test.
+$dirty = if (git status --porcelain --untracked-files=no -- . ':(exclude)docs/benchmarks') { '+dirty' } else { '' }
 $dockerInfo = docker info --format '{{.NCPU}}|{{.MemTotal}}|{{.ServerVersion}}'
 $cpus, $memBytes, $dockerVersion = $dockerInfo.Split('|')
 $memGb = [math]::Round([double]$memBytes / 1GB, 1)
