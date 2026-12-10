@@ -17,6 +17,7 @@ import java.io.PrintStream;
 import java.util.Scanner;
 
 import uk.ac.kingston.ims.cli.ApiClient;
+import uk.ac.kingston.ims.cli.ApiException;
 import uk.ac.kingston.ims.cli.ConsoleInput;
 import uk.ac.kingston.ims.cli.PasswordReader;
 import uk.ac.kingston.ims.cli.model.LoginResponse;
@@ -25,6 +26,8 @@ import uk.ac.kingston.ims.cli.model.LoginResponse;
  * Logs in (any role; the server decides what each role may do).
  */
 public class LoginCommand extends AbstractCommand {
+
+    private static final int UNAUTHORIZED = 401;
 
     private final PasswordReader passwordReader;
 
@@ -55,7 +58,16 @@ public class LoginCommand extends AbstractCommand {
         String username = input.required("Username");
         String password = passwordReader.read("Password", input);
         api.logout(); // a failed login must not leave the previous session active
-        LoginResponse session = api.login(username, password);
+        LoginResponse session;
+        try {
+            session = api.login(username, password);
+        } catch (ApiException ex) {
+            if (ex.status() != UNAUTHORIZED) {
+                throw ex; // the menu explains other failures (API down, 5xx)
+            }
+            out.println("Login failed: " + ex.getMessage() + ".");
+            return;
+        }
         out.println("Logged in as " + session.username() + " (" + session.role() + ")"
                 + (session.personId() == null ? "" : ", ID " + session.personId()) + ".");
     }

@@ -85,6 +85,16 @@ class ConsoleMenuTest {
     }
 
     @Test
+    void aWrongPasswordSaysLoginFailed() {
+        stub.on("POST", "/api/auth/login", 401,
+                "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Invalid username or password\"}");
+
+        String text = run("1", "admin", "wrong", "0");
+
+        assertThat(text).contains("Login failed: Invalid username or password.").doesNotContain("session expired");
+    }
+
+    @Test
     void commandsNeedALoginFirst() {
         String text = run("5", "0");
 
