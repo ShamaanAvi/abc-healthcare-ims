@@ -82,7 +82,12 @@ services:
       - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-ims.conf:ro
     mem_limit: 512m
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      # The check runs as root with HOME=/var/lib/rabbitmq. If it runs before
+      # the broker has written its Erlang cookie it creates a root-owned one,
+      # and the broker then crashes with "erlang.cookie: eacces". Only probe
+      # once the broker's own cookie exists (reproduced 3/3 without the guard
+      # at a 1 s probe interval, 0/3 with it; Phase 8R R01).
+      test: ["CMD-SHELL", "test -f /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_port_connectivity"]
       interval: 10s
       timeout: 10s
       retries: 12
