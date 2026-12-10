@@ -32,9 +32,8 @@ export function landingPathFor(session: Session): string {
     case 'ADMIN':
       return '/admin';
     case 'DOCTOR':
-      return '/doctor/pending';
     case 'RADIOLOGIST':
-      return '/radiology/upload';
+      return '/patients'; // clinical staff start from the patient lookup
     case 'PATIENT':
       return '/me';
   }
@@ -58,13 +57,13 @@ export function navItemsFor(role: Role): NavItem[] {
       ];
     case 'DOCTOR':
       return [
-        { to: '/doctor/pending', label: 'Pending reports' },
         { to: '/patients', label: 'Find patient' },
+        { to: '/doctor/pending', label: 'Pending reports' },
       ];
     case 'RADIOLOGIST':
       return [
-        { to: '/radiology/upload', label: 'Upload image' },
         { to: '/patients', label: 'Find patient' },
+        { to: '/radiology/upload', label: 'Upload image' },
       ];
     case 'PATIENT':
       return [{ to: '/me', label: 'My history' }];

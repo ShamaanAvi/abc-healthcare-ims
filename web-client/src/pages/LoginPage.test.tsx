@@ -27,7 +27,7 @@ function routes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/doctor/pending" element={<p>doctor landing</p>} />
+      <Route path="/patients" element={<p>doctor landing</p>} />
     </Routes>
   );
 }

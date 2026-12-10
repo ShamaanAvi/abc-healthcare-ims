@@ -18,8 +18,8 @@ import { sessionFor } from '../test/renderWithProviders';
 describe('roles', () => {
   it('sends each role to its own landing page', () => {
     expect(landingPathFor(sessionFor('ADMIN'))).toBe('/admin');
-    expect(landingPathFor(sessionFor('DOCTOR', 500000))).toBe('/doctor/pending');
-    expect(landingPathFor(sessionFor('RADIOLOGIST', 500001))).toBe('/radiology/upload');
+    expect(landingPathFor(sessionFor('DOCTOR', 500000))).toBe('/patients');
+    expect(landingPathFor(sessionFor('RADIOLOGIST', 500001))).toBe('/patients');
     expect(landingPathFor(sessionFor('PATIENT', 100000))).toBe('/me');
   });
 
