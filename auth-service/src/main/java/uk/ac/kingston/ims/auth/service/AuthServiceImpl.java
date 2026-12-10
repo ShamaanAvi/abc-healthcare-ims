@@ -7,8 +7,10 @@
  *  Created    : 2026-12-09
  *  Purpose    : Business rules for login (BCrypt check, disabled accounts,
  *               LOGIN audit) and for creating/disabling logins on behalf of
- *               patient-service and staff-service.
- *  Design ref : CWK1 Fig. 2 (IAuthAPI), Fig. 3 (UserAccount), TRD 7.3
+ *               patient-service and staff-service. Announces disabled
+ *               logins (event after commit, plus periodic snapshots) so
+ *               tokens they already hold are refused (ADR-P6).
+ *  Design ref : CWK1 Fig. 2 (IAuthAPI), Fig. 3 (UserAccount), TRD 7.3, ADR-P6
  *  Traces to  : FR1, FR2, FR3, FR4, FR15, NFR1
  * ============================================================================
  */
@@ -16,6 +18,7 @@ package uk.ac.kingston.ims.auth.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,17 +27,20 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import uk.ac.kingston.ims.auth.domain.Role;
 import uk.ac.kingston.ims.auth.domain.UserAccount;
+import uk.ac.kingston.ims.auth.messaging.AccountEventPublisher;
 import uk.ac.kingston.ims.auth.repository.UserAccountRepository;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 import uk.ac.kingston.ims.common.error.ConflictException;
 import uk.ac.kingston.ims.common.error.NotFoundException;
 import uk.ac.kingston.ims.common.error.UnauthorizedException;
+import uk.ac.kingston.ims.common.events.AfterCommit;
 import uk.ac.kingston.ims.common.events.AuditAction;
 import uk.ac.kingston.ims.common.events.AuditEvent;
 import uk.ac.kingston.ims.common.security.AuthenticatedUser;
 import uk.ac.kingston.ims.common.security.CurrentUser;
 
 import java.util.Optional;
+import java.util.Set;
 
 /** Implementation of {@link AuthService}. Logs IDs only, never usernames (privacy). */
 @Service
@@ -55,6 +61,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenIssuer tokenIssuer;
     private final AuditPublisher auditPublisher;
+    private final AccountEventPublisher accountEventPublisher;
     /** Compared against when the username is unknown, so both paths take the same time. */
     private final String dummyPasswordHash;
 
@@ -63,13 +70,16 @@ public class AuthServiceImpl implements AuthService {
      * @param passwordEncoder       BCrypt encoder
      * @param tokenIssuer           JWT issuer
      * @param auditPublisher        audit event publisher (RabbitMQ)
+     * @param accountEventPublisher revocation events (ADR-P6)
      */
     public AuthServiceImpl(UserAccountRepository userAccountRepository, PasswordEncoder passwordEncoder,
-                           TokenIssuer tokenIssuer, AuditPublisher auditPublisher) {
+                           TokenIssuer tokenIssuer, AuditPublisher auditPublisher,
+                           AccountEventPublisher accountEventPublisher) {
         this.userAccountRepository = userAccountRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenIssuer = tokenIssuer;
         this.auditPublisher = auditPublisher;
+        this.accountEventPublisher = accountEventPublisher;
         this.dummyPasswordHash = passwordEncoder.encode("timing-equaliser-not-a-password");
     }
 
@@ -143,7 +153,26 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new NotFoundException("No login found for person " + personId));
         account.disable();
         auditAfterCommit(CurrentUser.optional().orElse(null), AuditAction.UPDATE, account);
-        log.info("Account disabled userId={} personId={}", account.getId(), personId);
+        long userId = account.getId();
+        // Traces: FR2, FR3 - tokens already issued to this login stop working (ADR-P6).
+        // After commit, so a rolled-back disable never revokes anyone.
+        AfterCommit.run(() -> accountEventPublisher.publishAccountDisabled(userId));
+        log.info("Account disabled userId={} personId={}", userId, personId);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean publishRevocationSnapshot() {
+        Set<Long> disabledUserIds;
+        try {
+            disabledUserIds = userAccountRepository.findDisabledUserIds();
+        } catch (DataAccessException databaseFailure) {
+            // Receivers go stale and fail closed after ims.revocation.max-staleness (ADR-P6)
+            log.warn("Revocation snapshot skipped: accounts unreadable reason={}", databaseFailure.getMessage());
+            return false;
+        }
+        return accountEventPublisher.publishSnapshot(disabledUserIds);
     }
 
     private static Long patientIdOf(UserAccount account) {

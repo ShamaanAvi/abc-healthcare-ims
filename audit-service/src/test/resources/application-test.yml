@@ -28,5 +28,7 @@ eureka:
     enabled: false
 
 ims:
+  revocation:
+    enabled: false              # no broker in tests; revocation is tested in ims-common and by scripts/revocation-check.sh
   jwt:
     secret: audit-service-test-secret-0123456789-abcdef

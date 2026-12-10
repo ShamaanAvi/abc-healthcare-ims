@@ -17,11 +17,13 @@ package uk.ac.kingston.ims.auth.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import uk.ac.kingston.ims.auth.domain.Role;
 import uk.ac.kingston.ims.auth.domain.UserAccount;
+import uk.ac.kingston.ims.auth.messaging.AccountEventPublisher;
 import uk.ac.kingston.ims.auth.repository.UserAccountRepository;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 import uk.ac.kingston.ims.common.error.ConflictException;
@@ -31,10 +33,13 @@ import uk.ac.kingston.ims.common.events.AuditEvent;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -49,13 +54,15 @@ class AuthServiceImplTest {
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(TEST_BCRYPT_STRENGTH);
     private final TokenIssuer tokenIssuer = mock(TokenIssuer.class);
     private final AuditPublisher auditPublisher = mock(AuditPublisher.class);
+    private final AccountEventPublisher accountEventPublisher = mock(AccountEventPublisher.class);
 
     private AuthServiceImpl authService;
     private UserAccount paul;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthServiceImpl(repository, passwordEncoder, tokenIssuer, auditPublisher);
+        authService = new AuthServiceImpl(repository, passwordEncoder, tokenIssuer, auditPublisher,
+                accountEventPublisher);
         paul = account("paul.patient", "Patient@123", Role.PATIENT, 100000L, 4L);
         when(tokenIssuer.issue(any())).thenReturn(new IssuedToken("jwt", Instant.now()));
     }
@@ -154,6 +161,43 @@ class AuthServiceImplTest {
         when(repository.findByPersonId(999999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> authService.disableByPersonId(999999L)).isInstanceOf(NotFoundException.class);
+        verify(accountEventPublisher, never()).publishAccountDisabled(anyLong());
+    }
+
+    @Test
+    void disableByPersonId_announcesTheDisabledUserSoOldTokensAreRefused() {
+        when(repository.findByPersonId(100000L)).thenReturn(Optional.of(paul));
+
+        authService.disableByPersonId(100000L);
+
+        verify(accountEventPublisher).publishAccountDisabled(4L); // user ID, not the patient ID
+    }
+
+    @Test
+    void disableByPersonId_brokerDown_stillDisablesTheLogin() {
+        when(repository.findByPersonId(100000L)).thenReturn(Optional.of(paul));
+        when(accountEventPublisher.publishAccountDisabled(4L)).thenReturn(false);
+
+        authService.disableByPersonId(100000L);
+
+        assertThat(paul.isEnabled()).isFalse(); // the periodic snapshot carries the revocation later
+    }
+
+    @Test
+    void publishRevocationSnapshot_sendsEveryDisabledUserId() {
+        when(repository.findDisabledUserIds()).thenReturn(Set.of(4L, 9L));
+        when(accountEventPublisher.publishSnapshot(Set.of(4L, 9L))).thenReturn(true);
+
+        assertThat(authService.publishRevocationSnapshot()).isTrue();
+        verify(accountEventPublisher).publishSnapshot(Set.of(4L, 9L));
+    }
+
+    @Test
+    void publishRevocationSnapshot_databaseDown_publishesNothing() {
+        when(repository.findDisabledUserIds()).thenThrow(new DataAccessResourceFailureException("db down"));
+
+        assertThat(authService.publishRevocationSnapshot()).isFalse();
+        verify(accountEventPublisher, never()).publishSnapshot(anySet());
     }
 
     private AuditEvent capturedAudit() {

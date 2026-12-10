@@ -48,6 +48,11 @@
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
         </dependency>
+        <!-- Revocation events from auth-service (ADR-P6): the gateway refuses tokens of disabled accounts -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
         <!-- Shared component: JwtService, ApiError, CorrelationId (servlet parts stay inactive) -->
         <dependency>
             <groupId>uk.ac.kingston.ims</groupId>

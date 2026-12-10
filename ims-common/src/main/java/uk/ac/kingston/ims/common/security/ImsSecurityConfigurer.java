@@ -8,7 +8,7 @@
  *  Purpose    : Builds the base SecurityFilterChain every service uses:
  *               stateless, no sessions/CSRF/forms, JWT filter, JSON 401/403,
  *               health and Swagger open, everything else authenticated.
- *  Design ref : TRD Section 6, CWK1 ADR-05 (defence in depth)
+ *  Design ref : TRD Section 6, CWK1 ADR-05 (defence in depth), ADR-P6
  *  Traces to  : FR4, NFR1, NFR7
  * ============================================================================
  */
@@ -44,13 +44,13 @@ public final class ImsSecurityConfigurer {
      * Applies the IMS defaults to {@code http} and builds the chain.
      *
      * @param http             Spring Security builder
-     * @param jwtService       token verifier
-     * @param errorHandler     JSON 401/403 writer
+     * @param tokenVerifier    token and revocation checks (ADR-P6)
+     * @param errorHandler     JSON 401/403/503 writer
      * @param extraPublicPaths service-specific paths that need no token
      * @return the filter chain
      * @throws Exception if Spring Security rejects the configuration
      */
-    public static SecurityFilterChain build(HttpSecurity http, JwtService jwtService,
+    public static SecurityFilterChain build(HttpSecurity http, AccessTokenVerifier tokenVerifier,
                                             JsonSecurityErrorHandler errorHandler,
                                             List<String> extraPublicPaths) throws Exception {
         String[] publicPaths = Stream.concat(DEFAULT_PUBLIC_PATHS.stream(), extraPublicPaths.stream())
@@ -67,7 +67,7 @@ public final class ImsSecurityConfigurer {
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(errorHandler)
                         .accessDeniedHandler(errorHandler))
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, errorHandler),
+                .addFilterBefore(new JwtAuthenticationFilter(tokenVerifier, errorHandler),
                         UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

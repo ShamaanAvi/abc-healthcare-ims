@@ -47,6 +47,15 @@ public final class EventRouting {
     public static final String TASK_RECORDED = "task.recorded";
 
     /** Prefix for {@link AuditEvent} routing keys; the service name is appended. */
+    /** Routing key of {@link AccountDisabledEvent} (ADR-P6). */
+    public static final String ACCOUNT_DISABLED = "account.disabled";
+
+    /** Routing key of {@link RevokedAccountsSnapshot} (ADR-P6). */
+    public static final String REVOCATION_SNAPSHOT = "account.revocations";
+
+    /** Routing key of {@link RevocationSnapshotRequest} (ADR-P6). */
+    public static final String REVOCATION_SNAPSHOT_REQUEST = "account.revocations.request";
+
     public static final String AUDIT_PREFIX = "audit.";
 
     /** Binding pattern that matches the audit events of every service. */

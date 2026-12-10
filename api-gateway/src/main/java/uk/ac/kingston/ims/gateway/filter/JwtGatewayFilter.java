@@ -6,11 +6,12 @@
  *  Author     : Shaamil
  *  Created    : 2026-12-09
  *  Purpose    : Global filter that rejects any routed request without a
- *               valid JWT (401 ApiError JSON) before it reaches a service.
+ *               valid, unrevoked JWT (401 ApiError JSON; 503 when the
+ *               revocation state is unknown) before it reaches a service.
  *               Only login and CORS pre-flight are let through. Services
  *               verify the token again (defence in depth).
- *  Design ref : TRD 6 and 7.2, CWK1 ADR-05
- *  Traces to  : FR4, NFR1
+ *  Design ref : TRD 6 and 7.2, CWK1 ADR-05, ADR-P6
+ *  Traces to  : FR2, FR3, FR4, NFR1
  * ============================================================================
  */
 package uk.ac.kingston.ims.gateway.filter;
@@ -27,9 +28,10 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import uk.ac.kingston.ims.common.security.AccessTokenVerifier;
 import uk.ac.kingston.ims.common.security.AuthenticatedUser;
 import uk.ac.kingston.ims.common.security.InvalidTokenException;
-import uk.ac.kingston.ims.common.security.JwtService;
+import uk.ac.kingston.ims.common.security.RevocationStateUnavailableException;
 import uk.ac.kingston.ims.gateway.error.ApiErrorWriter;
 
 /** Gateway-level authentication check. */
@@ -46,15 +48,15 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
 
     private static final Logger log = LoggerFactory.getLogger(JwtGatewayFilter.class);
 
-    private final JwtService jwtService;
+    private final AccessTokenVerifier tokenVerifier;
     private final ApiErrorWriter apiErrorWriter;
 
     /**
-     * @param jwtService     shared token verifier from ims-common
-     * @param apiErrorWriter writes the 401 body
+     * @param tokenVerifier  shared token and revocation checks from ims-common
+     * @param apiErrorWriter writes the 401 and 503 bodies
      */
-    public JwtGatewayFilter(JwtService jwtService, ApiErrorWriter apiErrorWriter) {
-        this.jwtService = jwtService;
+    public JwtGatewayFilter(AccessTokenVerifier tokenVerifier, ApiErrorWriter apiErrorWriter) {
+        this.tokenVerifier = tokenVerifier;
         this.apiErrorWriter = apiErrorWriter;
     }
 
@@ -76,11 +78,13 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
             return apiErrorWriter.write(exchange, HttpStatus.UNAUTHORIZED, "Authentication is required");
         }
         try {
-            AuthenticatedUser user = jwtService.parse(header.substring(BEARER_PREFIX.length()).trim());
+            AuthenticatedUser user = tokenVerifier.verify(header.substring(BEARER_PREFIX.length()).trim());
             log.debug("Authenticated userId={} role={} path={}", user.userId(), user.role(), request.getPath());
             return chain.filter(exchange);
         } catch (InvalidTokenException invalidToken) {
             return apiErrorWriter.write(exchange, HttpStatus.UNAUTHORIZED, invalidToken.getMessage());
+        } catch (RevocationStateUnavailableException unknownState) { // Traces: NFR1 (fail closed, ADR-P6)
+            return apiErrorWriter.write(exchange, HttpStatus.SERVICE_UNAVAILABLE, unknownState.getMessage());
         }
     }
 

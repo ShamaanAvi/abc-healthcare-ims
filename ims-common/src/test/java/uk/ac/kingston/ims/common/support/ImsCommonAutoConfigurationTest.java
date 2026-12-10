@@ -15,6 +15,7 @@
  */
 package uk.ac.kingston.ims.common.support;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,12 +25,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 import uk.ac.kingston.ims.common.events.AuditEvent;
+import uk.ac.kingston.ims.common.security.InMemoryRevocationList;
 import uk.ac.kingston.ims.common.security.Roles;
 import uk.ac.kingston.ims.common.security.TestTokens;
 import uk.ac.kingston.ims.common.web.CorrelationId;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Set;
 
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
@@ -57,6 +60,15 @@ class ImsCommonAutoConfigurationTest {
 
     @MockitoBean
     private AuditPublisher auditPublisher;
+
+    @Autowired
+    private InMemoryRevocationList revocationList;
+
+    /** No broker in tests: give the revocation list the snapshot auth-service would send. */
+    @BeforeEach
+    void revocationStateIsCurrent() {
+        revocationList.replaceAll(Set.of());
+    }
 
     @Test
     void noToken_returns401ApiError() throws Exception {

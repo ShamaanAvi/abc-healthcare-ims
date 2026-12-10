@@ -24,10 +24,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import uk.ac.kingston.ims.auth.messaging.AccountEventPublisher;
 import uk.ac.kingston.ims.auth.repository.UserAccountRepository;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -49,6 +51,9 @@ class AuthApiIntegrationTest {
 
     @MockitoBean
     private AuditPublisher auditPublisher;
+
+    @MockitoBean
+    private AccountEventPublisher accountEventPublisher;
 
     @Test
     void seed_createsSixDemoAccounts() {
@@ -160,6 +165,13 @@ class AuthApiIntegrationTest {
                         .content("{\"username\":\"temp.patient\",\"password\":\"Temp@1234\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Account is disabled"));
+
+        // ADR-P6: the committed disable is announced and appears in the next snapshot
+        long userId = userAccountRepository.findByUsername("temp.patient").orElseThrow().getId();
+        verify(accountEventPublisher).publishAccountDisabled(userId);
+        assertThat(userAccountRepository.findDisabledUserIds()).contains(userId);
+        assertThat(userAccountRepository.findDisabledUserIds())
+                .doesNotContain(userAccountRepository.findByUsername("admin").orElseThrow().getId());
     }
 
     private String loginToken(String username, String password) throws Exception {

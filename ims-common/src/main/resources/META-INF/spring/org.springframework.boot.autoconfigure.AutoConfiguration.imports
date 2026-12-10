@@ -13,6 +13,7 @@
 # ============================================================================
 uk.ac.kingston.ims.common.config.ImsJwtAutoConfiguration
 uk.ac.kingston.ims.common.config.ImsWebAutoConfiguration
+uk.ac.kingston.ims.common.config.ImsRevocationAutoConfiguration
 uk.ac.kingston.ims.common.config.ImsSecurityAutoConfiguration
 uk.ac.kingston.ims.common.config.CommonRabbitConfig
 uk.ac.kingston.ims.common.config.ImsAuditAutoConfiguration

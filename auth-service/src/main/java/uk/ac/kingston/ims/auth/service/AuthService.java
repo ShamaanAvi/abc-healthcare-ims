@@ -53,9 +53,19 @@ public interface AuthService {
 
     /**
      * Disables the login of a person (patient or staff deleted). Idempotent.
+     * After commit, announces the disabled account so tokens it already holds
+     * are refused by the gateway and every service (ADR-P6).
      *
      * @param personId patient or staff ID
      * @throws uk.ac.kingston.ims.common.error.NotFoundException if that person has no login
      */
     void disableByPersonId(long personId);
+
+    /**
+     * Publishes the set of all disabled logins (periodically and on request),
+     * so every token verifier stays current (ADR-P6).
+     *
+     * @return {@code true} if the snapshot was published
+     */
+    boolean publishRevocationSnapshot();
 }

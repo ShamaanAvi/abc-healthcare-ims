@@ -21,13 +21,17 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.json.JsonMapper;
+import uk.ac.kingston.ims.common.security.AccessTokenVerifier;
+import uk.ac.kingston.ims.common.security.InMemoryRevocationList;
 import uk.ac.kingston.ims.common.security.JwtClaims;
 import uk.ac.kingston.ims.common.security.JwtService;
 import uk.ac.kingston.ims.gateway.error.ApiErrorWriter;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,12 +44,16 @@ class JwtGatewayFilterTest {
 
     private static final String SECRET = "gateway-test-secret-0123456789-abcdef";
 
-    private final JwtGatewayFilter filter = new JwtGatewayFilter(new JwtService(SECRET),
+    private final InMemoryRevocationList revocationList =
+            new InMemoryRevocationList(Duration.ofSeconds(90), Clock.systemUTC());
+    private final JwtGatewayFilter filter = new JwtGatewayFilter(
+            new AccessTokenVerifier(new JwtService(SECRET), revocationList),
             new ApiErrorWriter(JsonMapper.builder().build()));
     private final GatewayFilterChain chain = mock(GatewayFilterChain.class);
 
     JwtGatewayFilterTest() {
         when(chain.filter(any())).thenReturn(Mono.empty());
+        revocationList.replaceAll(Set.of()); // the snapshot auth-service would send
     }
 
     @Test
@@ -83,6 +91,38 @@ class JwtGatewayFilterTest {
 
         verify(chain).filter(exchange);
         assertThat(exchange.getResponse().getStatusCode()).isNull();
+    }
+
+    @Test
+    void tokenOfDisabledAccount_returns401RevokedAndStopsChain() {
+        revocationList.revoke(1L); // what an account.disabled event does
+        Instant now = Instant.now();
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/patients")
+                .header("Authorization", "Bearer " + token(now, now.plus(Duration.ofHours(1)))));
+
+        filter.filter(exchange, chain).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(exchange.getResponse().getBodyAsString().block()).contains(AccessTokenVerifier.REVOKED_MESSAGE);
+        verify(chain, never()).filter(any());
+    }
+
+    @Test
+    void unknownRevocationState_returns503AndStopsChain() {
+        InMemoryRevocationList neverSnapshotted =
+                new InMemoryRevocationList(Duration.ofSeconds(90), Clock.systemUTC());
+        JwtGatewayFilter staleFilter = new JwtGatewayFilter(
+                new AccessTokenVerifier(new JwtService(SECRET), neverSnapshotted),
+                new ApiErrorWriter(JsonMapper.builder().build()));
+        Instant now = Instant.now();
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/patients")
+                .header("Authorization", "Bearer " + token(now, now.plus(Duration.ofHours(1)))));
+
+        staleFilter.filter(exchange, chain).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(exchange.getResponse().getBodyAsString().block()).contains("\"status\":503");
+        verify(chain, never()).filter(any());
     }
 
     @Test

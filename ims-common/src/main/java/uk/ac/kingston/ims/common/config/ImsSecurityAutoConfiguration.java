@@ -29,10 +29,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
+import uk.ac.kingston.ims.common.security.AccessTokenVerifier;
 import uk.ac.kingston.ims.common.security.ImsSecurityConfigurer;
 import uk.ac.kingston.ims.common.security.ImsSecurityProperties;
 import uk.ac.kingston.ims.common.security.JsonSecurityErrorHandler;
-import uk.ac.kingston.ims.common.security.JwtService;
 import uk.ac.kingston.ims.common.security.TokenRelay;
 
 /** Servlet security defaults shared by all business services. */
@@ -65,7 +65,7 @@ public class ImsSecurityAutoConfiguration {
      * The base IMS filter chain; services override by declaring their own.
      *
      * @param http               Spring Security builder
-     * @param jwtService         token verifier
+     * @param tokenVerifier      token and revocation checks (ADR-P6)
      * @param errorHandler       JSON 401/403 writer
      * @param securityProperties extra public paths
      * @return the filter chain
@@ -73,10 +73,10 @@ public class ImsSecurityAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(SecurityFilterChain.class)
-    public SecurityFilterChain imsSecurityFilterChain(HttpSecurity http, JwtService jwtService,
+    public SecurityFilterChain imsSecurityFilterChain(HttpSecurity http, AccessTokenVerifier tokenVerifier,
                                                       JsonSecurityErrorHandler errorHandler,
                                                       ImsSecurityProperties securityProperties) throws Exception {
-        return ImsSecurityConfigurer.build(http, jwtService, errorHandler, securityProperties.publicPaths());
+        return ImsSecurityConfigurer.build(http, tokenVerifier, errorHandler, securityProperties.publicPaths());
     }
 
     /**

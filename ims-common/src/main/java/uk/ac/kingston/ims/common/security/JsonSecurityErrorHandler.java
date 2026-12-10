@@ -5,11 +5,12 @@
  *  File       : JsonSecurityErrorHandler.java
  *  Author     : Shaamil
  *  Created    : 2026-12-09
- *  Purpose    : Writes 401 and 403 responses from the security filter chain
- *               as the standard ApiError JSON, instead of Spring Security's
- *               default empty body or HTML.
- *  Design ref : TRD Section 6 and 11
- *  Traces to  : FR4, NFR-Q2
+ *  Purpose    : Writes 401, 403 and (unknown revocation state) 503
+ *               responses from the security filter chain as the standard
+ *               ApiError JSON, instead of Spring Security's default empty
+ *               body or HTML.
+ *  Design ref : TRD Section 6 and 11, ADR-P6
+ *  Traces to  : FR4, NFR1, NFR-Q2
  * ============================================================================
  */
 package uk.ac.kingston.ims.common.security;
@@ -63,6 +64,20 @@ public class JsonSecurityErrorHandler implements AuthenticationEntryPoint, Acces
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException {
         write(response, request, HttpStatus.FORBIDDEN, "You do not have permission to perform this action");
+    }
+
+    /**
+     * The caller's sign-in status cannot be checked (revocation state not
+     * current, ADR-P6): 503, so clients retry instead of signing the user out.
+     *
+     * @param request  the refused request
+     * @param response where the ApiError is written
+     * @param message  reason shown to the client
+     * @throws IOException if the response cannot be written
+     */
+    public void serviceUnavailable(HttpServletRequest request, HttpServletResponse response, String message)
+            throws IOException {
+        write(response, request, HttpStatus.SERVICE_UNAVAILABLE, message);
     }
 
     private void write(HttpServletResponse response, HttpServletRequest request, HttpStatus status,

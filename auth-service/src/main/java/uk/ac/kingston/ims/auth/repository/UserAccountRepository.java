@@ -14,9 +14,11 @@
 package uk.ac.kingston.ims.auth.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import uk.ac.kingston.ims.auth.domain.UserAccount;
 
 import java.util.Optional;
+import java.util.Set;
 
 /** Repository pattern: persistence of {@link UserAccount}s. */
 public interface UserAccountRepository extends JpaRepository<UserAccount, Long> {
@@ -44,4 +46,12 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
      * @return {@code true} if that person already has a login
      */
     boolean existsByPersonId(Long personId);
+
+    /**
+     * IDs of every disabled login, for the revocation snapshot (ADR-P6).
+     *
+     * @return disabled user IDs (IDs only, no names)
+     */
+    @Query("select u.id from UserAccount u where u.enabled = false")
+    Set<Long> findDisabledUserIds();
 }

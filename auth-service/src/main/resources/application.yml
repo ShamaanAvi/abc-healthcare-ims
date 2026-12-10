@@ -34,6 +34,8 @@ ims:
   jwt:
     secret: ${JWT_SECRET}
     expiry: 60m                 # NFR1
+  revocation:
+    snapshot-interval: 30s      # disabled-login snapshot for every token verifier (ADR-P6)
   security:
     public-paths:
       - /api/auth/login

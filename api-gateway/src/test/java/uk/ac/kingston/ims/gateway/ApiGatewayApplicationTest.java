@@ -33,7 +33,8 @@ import java.util.Date;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "ims.jwt.secret=" + ApiGatewayApplicationTest.SECRET,
-        "eureka.client.enabled=false"
+        "eureka.client.enabled=false",
+        "ims.revocation.enabled=false"
 })
 class ApiGatewayApplicationTest {
 

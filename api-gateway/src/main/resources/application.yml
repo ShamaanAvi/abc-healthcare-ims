@@ -16,6 +16,10 @@ server:
 spring:
   application:
     name: api-gateway
+  rabbitmq:                                # revocation events only (ADR-P6)
+    host: ${RABBIT_HOST:localhost}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
   cloud:
     gateway:
       server:
