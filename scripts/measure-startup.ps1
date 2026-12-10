@@ -134,7 +134,10 @@ while ((Get-Elapsed $upStart) -lt $TimeoutSeconds) {
 }
 $allHealthy = if ($healthyAt.Count -eq $Services.Count) { ($healthyAt.Values | Measure-Object -Maximum).Maximum } else { $null }
 if ($null -eq $allHealthy) { Write-Warning "timed out: healthy = $($healthyAt.Keys -join ', ')" }
-Write-Host "all healthy: ${allHealthy}s (after up); build + ready: $([math]::Round($buildSeconds + [double]$allHealthy, 1))s"
+# Ready = every container healthy AND the gateway serves an authenticated call
+# (the gateway can only route once Eureka has the services, which lags health).
+$readySeconds = if ($null -ne $allHealthy -and $null -ne $gatewaySeconds) { [math]::Max([double]$allHealthy, [double]$gatewaySeconds) } else { $null }
+Write-Host "all healthy: ${allHealthy}s, ready: ${readySeconds}s (after up); build + ready: $([math]::Round($buildSeconds + [double]$readySeconds, 1))s"
 
 # ---- smoke test -----------------------------------------------------------
 $smokeSeconds = ''
@@ -165,9 +168,10 @@ foreach ($service in $Services) { $row["${service}_s"] = $healthyAt[$service] }
 $row['all_healthy_s'] = $allHealthy
 $row['eureka_all_up_s'] = $eurekaSeconds
 $row['gateway_first_ok_s'] = $gatewaySeconds
-$row['build_plus_ready_s'] = if ($null -ne $allHealthy) { [math]::Round($buildSeconds + $allHealthy, 1) } else { '' }
+$row['ready_s'] = $readySeconds
+$row['build_plus_ready_s'] = if ($null -ne $readySeconds) { [math]::Round($buildSeconds + $readySeconds, 1) } else { '' }
 $row['smoke'] = $smokeResult
 $row['smoke_s'] = $smokeSeconds
 [pscustomobject]$row | Export-Csv -Path $csvPath -Append -NoTypeInformation -Encoding utf8
 Write-Host "recorded in $csvPath"
-if ($smokeResult -eq 'fail' -or $null -eq $allHealthy) { exit 1 }
+if ($smokeResult -eq 'fail' -or $null -eq $readySeconds) { exit 1 }
