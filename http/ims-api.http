@@ -475,3 +475,43 @@ Authorization: Bearer {{adminToken}}
 ### FR15: non-admin -> 403
 GET {{gateway}}/api/audit
 Authorization: Bearer {{danaToken}}
+
+# ----------------------------------------------------------------------------
+# Phase 8 hardening: error paths (all return the standard ApiError JSON;
+# 400s name the parameter or field in "message" and "fieldErrors")
+# ----------------------------------------------------------------------------
+
+### NFR-Q2: path variable of the wrong type -> 400 "Parameter 'id' must be a whole number"
+GET {{gateway}}/api/patients/abc
+Authorization: Bearer {{adminToken}}
+
+### NFR-Q2: unknown enum in a query parameter -> 400 listing DOCTOR, RADIOLOGIST
+GET {{gateway}}/api/staff?type=NURSE
+Authorization: Bearer {{adminToken}}
+
+### NFR-Q2: constraint on a query parameter -> 400 "page must be greater than or equal to 0"
+GET {{gateway}}/api/patients?page=-1
+Authorization: Bearer {{adminToken}}
+
+### NFR-Q2: malformed JSON body -> 400 "Request body is not valid JSON"
+POST {{gateway}}/api/patients
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{not json
+
+### NFR-Q2: wrong field type in the body -> 400 naming dateOfBirth
+POST {{gateway}}/api/patients
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"fullName": "Format Test", "dateOfBirth": "12/01/1990"}
+
+### NFR-Q2: unknown path inside a service -> 404 "No endpoint GET /api/billing/nothing"
+GET {{gateway}}/api/billing/nothing
+Authorization: Bearer {{adminToken}}
+
+### NFR-Q2: unknown patient -> 404; send your own correlation ID and find it in every service log
+GET {{gateway}}/api/patients/999
+Authorization: Bearer {{adminToken}}
+X-Correlation-Id: demo-trace-1

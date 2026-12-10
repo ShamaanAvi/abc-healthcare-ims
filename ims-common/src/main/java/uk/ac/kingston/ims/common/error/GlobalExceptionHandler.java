@@ -18,7 +18,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -30,12 +32,22 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
 import uk.ac.kingston.ims.common.web.CorrelationId;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Central exception-to-response mapping (selection on exception type):
@@ -137,8 +149,88 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Reshapes every other standard Spring MVC exception (bad JSON, wrong
-     * method, missing parameter, unknown path...) into an {@link ApiError}.
+     * A path variable or query parameter has the wrong type (for example
+     * {@code /api/patients/abc} or {@code ?type=NURSE}): 400 naming the
+     * parameter and what it must be. The rejected value is not echoed.
+     */
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException exception, HttpHeaders headers,
+                                                        HttpStatusCode status, WebRequest request) {
+        String name = exception instanceof MethodArgumentTypeMismatchException mismatch
+                ? mismatch.getName()
+                : exception.getPropertyName();
+        String expectation = describeType(exception.getRequiredType());
+        ApiError body = build(HttpStatus.BAD_REQUEST, "Parameter '" + name + "' must be " + expectation,
+                pathOf(request), Map.of(name, "must be " + expectation)).getBody();
+        return ResponseEntity.badRequest().headers(headers).body(body);
+    }
+
+    /**
+     * The request body is not valid JSON, or a field has the wrong type or
+     * an unknown enum value: 400 naming the field when Jackson knows it.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException exception,
+                                                                  HttpHeaders headers, HttpStatusCode status,
+                                                                  WebRequest request) {
+        String message = "Request body is not valid JSON";
+        Map<String, String> fieldErrors = Map.of();
+        if (findCause(exception, JacksonException.class) instanceof JacksonException jackson
+                && !jackson.getPath().isEmpty()) {
+            String field = fieldPath(jackson.getPath());
+            Class<?> targetType = jackson instanceof MismatchedInputException mismatched
+                    ? mismatched.getTargetType()
+                    : null;
+            String expectation = targetType != null ? "must be " + describeType(targetType) : "has an invalid value";
+            message = "Request body field '" + field + "' " + expectation;
+            fieldErrors = Map.of(field, expectation);
+        }
+        ApiError body = build(HttpStatus.BAD_REQUEST, message, pathOf(request), fieldErrors).getBody();
+        return ResponseEntity.badRequest().headers(headers).body(body);
+    }
+
+    /**
+     * Constraint annotations on controller parameters failed (for example
+     * {@code @Min(0) int page}): 400 with one message per parameter.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException exception, HttpHeaders headers, HttpStatusCode status,
+            WebRequest request) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        exception.getParameterValidationResults().forEach(result -> {
+            String name = result.getMethodParameter().getParameterName();
+            result.getResolvableErrors().stream().findFirst().ifPresent(error ->
+                    fieldErrors.putIfAbsent(name == null ? "parameter" : name, error.getDefaultMessage()));
+        });
+        String message = fieldErrors.isEmpty()
+                ? "Validation failed"
+                : "Invalid parameter: " + fieldErrors.entrySet().stream()
+                        .map(entry -> entry.getKey() + " " + entry.getValue())
+                        .reduce((left, right) -> left + "; " + right).orElse("");
+        ApiError body = build(HttpStatus.BAD_REQUEST, message, pathOf(request), fieldErrors).getBody();
+        return ResponseEntity.badRequest().headers(headers).body(body);
+    }
+
+    /**
+     * No controller matches the path inside a routed service: 404 that names
+     * the method and path instead of Spring's "No static resource" text.
+     */
+    @Override
+    protected ResponseEntity<Object> handleNoResourceFoundException(NoResourceFoundException exception,
+                                                                    HttpHeaders headers, HttpStatusCode status,
+                                                                    WebRequest request) {
+        String method = request instanceof ServletWebRequest servletRequest
+                ? servletRequest.getRequest().getMethod()
+                : exception.getHttpMethod().name();
+        ApiError body = build(HttpStatus.NOT_FOUND, "No endpoint " + method + " " + pathOf(request),
+                pathOf(request), Map.of()).getBody();
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).headers(headers).body(body);
+    }
+
+    /**
+     * Reshapes every other standard Spring MVC exception (wrong method,
+     * unsupported media type, missing parameter...) into an {@link ApiError}.
      */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
@@ -160,6 +252,60 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ApiError apiError = new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), message,
                 path, MDC.get(CorrelationId.MDC_KEY), fieldErrors);
         return ResponseEntity.status(status).body(apiError);
+    }
+
+    /**
+     * Describes what a parameter or field must be, in words a client can act on.
+     *
+     * @param type the expected Java type, may be {@code null}
+     * @return for example "a whole number", "a UUID" or "one of [DOCTOR, RADIOLOGIST]"
+     */
+    static String describeType(Class<?> type) {
+        if (type == null) {
+            return "a valid value";
+        }
+        if (type.isEnum()) {
+            return "one of " + Arrays.toString(type.getEnumConstants());
+        }
+        if (type == Long.class || type == long.class || type == Integer.class || type == int.class) {
+            return "a whole number";
+        }
+        if (type == UUID.class) {
+            return "a UUID";
+        }
+        if (type == LocalDate.class) {
+            return "a date (yyyy-mm-dd)";
+        }
+        if (type == Instant.class) {
+            return "an ISO-8601 date-time";
+        }
+        if (type == BigDecimal.class || type == Double.class || type == double.class) {
+            return "a number";
+        }
+        if (type == Boolean.class || type == boolean.class) {
+            return "true or false";
+        }
+        return "of type " + type.getSimpleName();
+    }
+
+    private static String fieldPath(List<JacksonException.Reference> path) {
+        StringBuilder field = new StringBuilder();
+        for (JacksonException.Reference reference : path) {
+            if (reference.getPropertyName() != null) {
+                field.append(field.isEmpty() ? "" : ".").append(reference.getPropertyName());
+            } else if (reference.getIndex() >= 0) {
+                field.append('[').append(reference.getIndex()).append(']');
+            }
+        }
+        return field.isEmpty() ? "body" : field.toString();
+    }
+
+    private static Throwable findCause(Throwable throwable, Class<? extends Throwable> type) {
+        Throwable current = throwable;
+        while (current != null && !type.isInstance(current)) {
+            current = current.getCause() == current ? null : current.getCause();
+        }
+        return current;
     }
 
     private static String pathOf(WebRequest request) {

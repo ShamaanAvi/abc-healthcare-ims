@@ -9,6 +9,7 @@
  *               "ims.dlx" dead-letter exchange, and a Jackson 3 JSON message
  *               converter, for every service that has RabbitMQ on its
  *               classpath. Queues are declared by their consuming service.
+ *               Also carries the correlation ID as an AMQP header (TRD 16).
  *  Design ref : CWK1 Fig. 2 (message broker), TRD Section 9
  *  Traces to  : FR7, FR10, FR15, C-4
  * ============================================================================
@@ -18,16 +19,20 @@ package uk.ac.kingston.ims.common.config;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.ExchangeBuilder;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.config.ContainerCustomizer;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.amqp.autoconfigure.RabbitTemplateCustomizer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import tools.jackson.databind.json.JsonMapper;
 import uk.ac.kingston.ims.common.events.EventRouting;
+import uk.ac.kingston.ims.common.messaging.CorrelationIdMessages;
 
 /**
  * Shared broker topology and JSON serialisation for events.
@@ -72,5 +77,25 @@ public class CommonRabbitConfig {
     public MessageConverter imsJsonMessageConverter(ObjectProvider<JsonMapper> jsonMapper) {
         JsonMapper mapper = jsonMapper.getIfAvailable(JsonMapper::new);
         return new JacksonJsonMessageConverter(mapper, TRUSTED_EVENT_PACKAGE);
+    }
+
+    /**
+     * Adds the current correlation ID to every published message (TRD 16).
+     *
+     * @return customizer applied by Boot to the auto-configured {@link RabbitTemplate}
+     */
+    @Bean
+    public RabbitTemplateCustomizer imsCorrelationIdTemplateCustomizer() {
+        return template -> template.addBeforePublishPostProcessors(CorrelationIdMessages.stampOutgoing());
+    }
+
+    /**
+     * Binds the correlation ID of each received message to the listener thread's MDC (TRD 16).
+     *
+     * @return customizer applied by Boot to every {@code @RabbitListener} container
+     */
+    @Bean
+    public ContainerCustomizer<SimpleMessageListenerContainer> imsCorrelationIdContainerCustomizer() {
+        return container -> container.addAfterReceivePostProcessors(CorrelationIdMessages.bindIncoming());
     }
 }

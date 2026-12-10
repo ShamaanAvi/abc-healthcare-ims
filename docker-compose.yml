@@ -23,6 +23,12 @@ name: ims
 # stops containers.
 x-jvm-options: &jvm-options ${IMS_JVM_OPTS:--Xmx256m -Xss512k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:TieredStopAtLevel=1}
 
+# Container memory cap for every Java service (heap 256m + metaspace, code
+# cache, thread stacks and native memory; idle use is about 280 MB). A JVM
+# that leaks is stopped and restarted (restart: unless-stopped) instead of
+# starving the rest of the stack. Override with IMS_JAVA_MEM_LIMIT in .env.
+x-java-mem-limit: &java-mem-limit ${IMS_JAVA_MEM_LIMIT:-512m}
+
 # Environment shared by every Spring business service (merged with <<: *spring-service-env)
 x-spring-service-env: &spring-service-env
   DB_HOST: postgres
@@ -49,6 +55,7 @@ services:
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     # Not published to the host by default (TRD 14). For local inspection:
     #   docker compose exec postgres psql -U ims -d patient_db
+    mem_limit: 512m
     healthcheck:
       # TCP check on the last database created by init.sql: TCP is only
       # opened after init scripts finish, so "healthy" means all 8 DBs exist.
@@ -72,6 +79,7 @@ services:
     volumes:
       - rabbitdata:/var/lib/rabbitmq
       - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-ims.conf:ro
+    mem_limit: 512m
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 10s
@@ -93,6 +101,7 @@ services:
       JAVA_TOOL_OPTIONS: *jvm-options
     ports:
       - "8761:8761"                   # Eureka dashboard
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
       interval: 10s
@@ -117,6 +126,7 @@ services:
     depends_on:
       discovery-server:
         condition: service_healthy
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
       interval: 10s
@@ -145,6 +155,7 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
       interval: 10s
@@ -173,6 +184,7 @@ services:
         condition: service_healthy
       auth-service:
         condition: service_healthy
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
       interval: 10s
@@ -201,6 +213,7 @@ services:
         condition: service_healthy
       auth-service:
         condition: service_healthy
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
       interval: 10s
@@ -234,6 +247,7 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
       interval: 10s
@@ -260,6 +274,7 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
       interval: 10s
@@ -286,6 +301,7 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
       interval: 10s
@@ -314,6 +330,7 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8087/actuator/health"]
       interval: 10s
@@ -339,6 +356,7 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
+    mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8088/actuator/health"]
       interval: 10s
@@ -359,6 +377,8 @@ services:
     depends_on:
       api-gateway:
         condition: service_healthy
+    mem_limit: 64m                    # nginx serving static files (idle about 10 MB)
+    # Health: HEALTHCHECK in web-client/Dockerfile (GET /healthz)
     restart: unless-stopped
 
   # Optional S3-compatible storage for images (Phase 4.5):

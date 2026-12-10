@@ -7,7 +7,8 @@
  *  Created    : 2026-12-09
  *  Purpose    : Boots TestServiceApplication with the real ims-common
  *               auto-configurations and checks 401/403/404/400/500 handling,
- *               the ApiError shape, correlation IDs and the DENIED audit.
+ *               the ApiError shape, correlation IDs and the DENIED audit,
+ *               plus the readable 400/404 messages added in Phase 8.
  *  Design ref : TRD Section 6, 11, 15 (web slice with 401/403 cases)
  *  Traces to  : FR4, FR15, NFR-Q2, S-4
  * ============================================================================
@@ -165,5 +166,66 @@ class ImsCommonAutoConfigurationTest {
                         && AuditEvent.OUTCOME_DENIED.equals(event.outcome())
                         && Long.valueOf(100001L).equals(event.patientId())
                         && "test-service".equals(event.sourceService())));
+    }
+
+    private String admin() {
+        return BEARER + TestTokens.valid(1L, Roles.ADMIN, null);
+    }
+
+    @Test
+    void wrongPathVariableType_names400ParameterWithoutEchoingIt() throws Exception {
+        mockMvc.perform(get("/api/things/abc").header("Authorization", admin()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Parameter 'id' must be a whole number"))
+                .andExpect(jsonPath("$.fieldErrors.id").value("must be a whole number"));
+    }
+
+    @Test
+    void unknownEnumQueryValue_listsTheAllowedValues() throws Exception {
+        mockMvc.perform(get("/api/paint").param("colour", "GREEN").header("Authorization", admin()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Parameter 'colour' must be one of [RED, BLUE]"));
+    }
+
+    @Test
+    void constraintOnQueryParameter_namesTheParameter() throws Exception {
+        mockMvc.perform(get("/api/paint").param("colour", "RED").param("page", "-1").param("size", "500")
+                        .header("Authorization", admin()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("page must be greater than or equal to 0")))
+                .andExpect(jsonPath("$.fieldErrors.size").value("must be less than or equal to 100"));
+    }
+
+    @Test
+    void unknownEnumInBody_namesTheField() throws Exception {
+        mockMvc.perform(post("/api/paint").header("Authorization", admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"colour\":\"GREEN\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Request body field 'colour' must be one of [RED, BLUE]"))
+                .andExpect(jsonPath("$.fieldErrors.colour").value("must be one of [RED, BLUE]"));
+    }
+
+    @Test
+    void wrongTypeInNestedBodyField_givesTheDottedPath() throws Exception {
+        mockMvc.perform(post("/api/paint").header("Authorization", admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"coat\":{\"layers\":\"two\"}}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['coat.layers']").value("must be a whole number"));
+    }
+
+    @Test
+    void malformedJson_saysSo() throws Exception {
+        mockMvc.perform(post("/api/paint").header("Authorization", admin())
+                        .contentType(MediaType.APPLICATION_JSON).content("{not json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Request body is not valid JSON"));
+    }
+
+    @Test
+    void unknownPath_returns404NamingTheEndpoint() throws Exception {
+        mockMvc.perform(get("/api/nothing/here").header("Authorization", admin()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("No endpoint GET /api/nothing/here"))
+                .andExpect(content().string(not(containsString("static resource"))));
     }
 }

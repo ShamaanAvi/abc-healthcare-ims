@@ -475,6 +475,8 @@ All errors: `{"timestamp":"...","status":404,"error":"Not Found","message":"Pati
 
 Use Bean Validation (`@NotBlank`, `@Email`, `@Past`, `@Size`) on request records.
 
+As implemented (Phase 8): `GlobalExceptionHandler` gives every standard Spring MVC 400/404 a message a client can act on, with `fieldErrors` where there is a field. A path or query parameter of the wrong type gives "Parameter 'id' must be a whole number" (or "must be one of [DOCTOR, RADIOLOGIST]" for an enum, "a UUID", "a date"); the rejected value is not echoed. An unreadable body gives "Request body is not valid JSON", or names the field (dotted path such as `address.postcode`) when Jackson knows it. Constraint annotations on controller parameters (`@Min(0) int page`) give one message per parameter. An unknown path inside a routed service gives "No endpoint GET /api/..." instead of Spring's "No static resource" text.
+
 ## 12. web-client
 
 Vite + React + TS. Folder layout: `src/api/` (axios instance with JWT interceptor, one module per service), `src/auth/` (AuthContext, ProtectedRoute with allowed roles), `src/pages/`, `src/components/`, `src/types/` (TS types mirroring DTOs).
@@ -547,6 +549,8 @@ Target: ≥ 70% line coverage on `service` and `domain` packages (JaCoCo report 
 - Actuator health on all services; gateway route list at `/actuator/gateway/routes`.
 - Correlation ID filter: gateway adds `X-Correlation-Id`; services put it in MDC and log pattern; forward it on outgoing HTTP calls and as an AMQP header.
 - Log one INFO line per event published/consumed: `event=ImageUploaded imageId=... patientId=...` (no names or conditions in logs: privacy).
+
+As implemented (Phase 8): the gateway sets `X-Correlation-Id` (or keeps the caller's; the CLI sends `cli-<uuid>`), `CorrelationIdFilter` puts it in the MDC and every log line prints it (`%X{correlationId}`), `TokenRelay` forwards it on HTTP Service Client calls, and `ims-common` now also carries it over RabbitMQ: `CommonRabbitConfig` adds `CorrelationIdMessages.stampOutgoing()` to the `RabbitTemplate` (header from the MDC) and `bindIncoming()` to every listener container (header back into the MDC, or a new `amqp-<uuid>` if absent). One upload can therefore be followed through imaging, workflow, billing and audit logs with one ID. Health: every service has a compose healthcheck (`/actuator/health`, `pg_isready`, `rabbitmq-diagnostics`, and `GET /healthz` in the web-client image). Memory: each Java container is capped by `mem_limit` (`IMS_JAVA_MEM_LIMIT`, default 512m) on top of the heap settings in Section 14; PostgreSQL and RabbitMQ at 512m, the web client at 64m.
 
 ## 17. Design-to-code traceability (must be kept up to date in `docs/traceability.md`)
 
