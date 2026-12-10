@@ -9,7 +9,9 @@
  *               threads, a time limit per call), merges tasks, reports and
  *               charges into one date-ordered list and adds the total. A
  *               failed or slow source makes the result partial with a
- *               warning instead of failing the whole request.
+ *               warning instead of failing the whole request. Tasks not yet
+ *               charged (charges follow by event) also mark it partial, so a
+ *               lagging total is never shown as final.
  *  Design ref : CWK1 Fig. 6 (history sequence), CWK1 Section 3.4 (S5),
  *               TRD 7.4.1
  *  Traces to  : FR4, FR12, NFR4
@@ -112,6 +114,10 @@ public class PatientHistoryServiceImpl implements PatientHistoryService {
                 : await(accountCall, BILLING_SOURCE, "charges and total", patientId, warnings);
 
         List<HistoryEntry> entries = merge(tasks, reports, account, oldestFirst);
+        long unchargedTasks = countUncharged(tasks, account);
+        if (unchargedTasks > 0) { // Traces: FR10 - charges arrive by event, so the total may still be rising
+            warnings.add(unchargedTasks + " recorded task(s) not charged yet; the total may still rise");
+        }
         BigDecimal totalCost = account == null ? null : account.totalCost();
         boolean partial = !warnings.isEmpty(); // Traces: FR12 (partial result, CWK1 S5)
         log.info("History built patientId={} entries={} partial={}", patientId, entries.size(), partial);
@@ -157,6 +163,22 @@ public class PatientHistoryServiceImpl implements PatientHistoryService {
         Comparator<HistoryEntry> byTime = Comparator.comparing(HistoryEntry::timestamp);
         entries.sort(oldestFirst ? byTime : byTime.reversed()); // Traces: FR12 (date ordered)
         return entries;
+    }
+
+    /**
+     * Tasks that billing has not charged yet. Charges follow tasks through
+     * events (ADR-P4), so for a short time, or while billing or the broker is
+     * down, a total can lag behind the tasks.
+     *
+     * @return 0 when either source is missing (that case is already a warning)
+     */
+    static long countUncharged(List<WorkflowTaskResponse> tasks, BillingAccountResponse account) {
+        if (tasks == null || account == null || account.charges() == null) {
+            return 0;
+        }
+        Set<Long> chargedTaskIds = new HashSet<>();
+        account.charges().forEach(charge -> chargedTaskIds.add(charge.taskId()));
+        return tasks.stream().filter(task -> !chargedTaskIds.contains(task.id())).count();
     }
 
     private static String describe(WorkflowTaskResponse task) {

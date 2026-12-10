@@ -8,7 +8,8 @@
  *  Purpose    : Turns imaging and diagnosis events into workflow tasks, once
  *               per event (sourceEventId), records consultations and lists a
  *               patient's timeline. Announces every task with
- *               TaskRecordedEvent after the commit (ADR-P4).
+ *               TaskRecordedEvent through the transactional outbox, in the
+ *               same transaction as the task (ADR-P4).
  *  Design ref : CWK1 Fig. 4 and 5, TRD 7.7, TRD 9
  *  Traces to  : FR4, FR7, FR12, FR13, FR15, FR16
  * ============================================================================
@@ -19,13 +20,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.client.RestClientException;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 import uk.ac.kingston.ims.common.audit.PatientAccessGuard;
 import uk.ac.kingston.ims.common.error.DownstreamServiceException;
 import uk.ac.kingston.ims.common.error.NotFoundException;
 import uk.ac.kingston.ims.common.error.ValidationException;
-import uk.ac.kingston.ims.common.events.AfterCommit;
 import uk.ac.kingston.ims.common.events.AuditAction;
 import uk.ac.kingston.ims.common.events.AuditEvent;
 import uk.ac.kingston.ims.common.events.ImageUploadedEvent;
@@ -64,6 +65,7 @@ public class WorkflowServiceImpl implements WorkflowService {
     private final PatientClient patientClient;
     private final PatientAccessGuard patientAccessGuard;
     private final AuditPublisher auditPublisher;
+    private final TransactionOperations transactions;
 
     /**
      * @param taskRepository     task persistence
@@ -71,15 +73,17 @@ public class WorkflowServiceImpl implements WorkflowService {
      * @param patientClient      HTTP client to patient-service
      * @param patientAccessGuard ownership rule with DENIED auditing
      * @param auditPublisher     audit event publisher
+     * @param transactions       runs a consultation's save and outbox writes as one transaction
      */
     public WorkflowServiceImpl(WorkflowTaskRepository taskRepository, TaskEventPublisher eventPublisher,
                                PatientClient patientClient, PatientAccessGuard patientAccessGuard,
-                               AuditPublisher auditPublisher) {
+                               AuditPublisher auditPublisher, TransactionOperations transactions) {
         this.taskRepository = taskRepository;
         this.eventPublisher = eventPublisher;
         this.patientClient = patientClient;
         this.patientAccessGuard = patientAccessGuard;
         this.auditPublisher = auditPublisher;
+        this.transactions = transactions;
     }
 
     @Override
@@ -107,18 +111,22 @@ public class WorkflowServiceImpl implements WorkflowService {
     }
 
     /**
-     * Not one transaction on purpose: the patient check is an HTTP call, and
-     * {@code save} commits on its own before the event is published (ADR-P4).
+     * The patient check is an HTTP call and stays outside the transaction; the
+     * task, its TaskRecordedEvent and the audit record then commit together
+     * through the outbox (ADR-P4).
      */
     @Override
     public WorkflowTask recordConsultation(long patientId, String notes) {
         AuthenticatedUser caller = CurrentUser.get();
         requireActivePatient(patientId);
         long performedBy = caller.personId() != null ? caller.personId() : caller.userId(); // staff ID; admin: user ID
-        WorkflowTask task = taskRepository.save(
-                WorkflowTask.consultation(patientId, performedBy, trimToNull(notes), Instant.now())); // Traces: FR16
-        announce(task);
-        audit(AuditAction.CREATE, task.getId().toString(), patientId);
+        WorkflowTask task = transactions.execute(status -> {
+            WorkflowTask saved = taskRepository.save(
+                    WorkflowTask.consultation(patientId, performedBy, trimToNull(notes), Instant.now())); // Traces: FR16
+            announce(saved);
+            audit(AuditAction.CREATE, saved.getId().toString(), patientId);
+            return saved;
+        });
         log.info("Consultation recorded taskId={} patientId={} performedBy={}", task.getId(), patientId, performedBy);
         return task;
     }
@@ -154,7 +162,8 @@ public class WorkflowServiceImpl implements WorkflowService {
     /**
      * Idempotent consumer: a redelivered event finds its existing task and
      * creates nothing. The task is announced again; billing ignores a taskId
-     * it has already charged, so this also recovers a lost announcement.
+     * it has already charged. Kept with the outbox: it costs one duplicate
+     * message and still covers tasks recorded before the outbox existed.
      */
     private WorkflowTask recordFromEvent(UUID sourceEventId, TaskFactory taskFactory) {
         Optional<WorkflowTask> existing = taskRepository.findBySourceEventId(sourceEventId);
@@ -171,11 +180,11 @@ public class WorkflowServiceImpl implements WorkflowService {
         return task;
     }
 
-    /** Publishes TaskRecordedEvent once the task is committed (ADR-P4). */
+    /** Stores TaskRecordedEvent in the outbox; it is sent once the task's transaction commits (ADR-P4). */
     private void announce(WorkflowTask task) {
         TaskRecordedEvent event = TaskRecordedEvent.create(task.getId(), task.getPatientId(), task.getImageId(),
                 task.getTaskType().name(), task.getModality(), task.getPerformedBy()); // Traces: FR10 (feeds billing)
-        AfterCommit.run(() -> eventPublisher.publishTaskRecorded(event));
+        eventPublisher.publishTaskRecorded(event);
     }
 
     private void requireActivePatient(long patientId) {

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.transaction.support.TransactionOperations;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 import uk.ac.kingston.ims.common.audit.PatientAccessGuard;
 import uk.ac.kingston.ims.common.error.DownstreamServiceException;
@@ -69,7 +70,8 @@ class WorkflowServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new WorkflowServiceImpl(repository, eventPublisher, patientClient,
-                new PatientAccessGuard(auditPublisher, "workflow-service"), auditPublisher);
+                new PatientAccessGuard(auditPublisher, "workflow-service"), auditPublisher,
+                TransactionOperations.withoutTransaction());
         when(repository.findBySourceEventId(any())).thenReturn(Optional.empty());
         when(repository.save(any(WorkflowTask.class))).thenAnswer(invocation -> {
             WorkflowTask task = invocation.getArgument(0);

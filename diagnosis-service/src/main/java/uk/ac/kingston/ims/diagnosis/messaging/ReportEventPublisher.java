@@ -16,7 +16,7 @@ package uk.ac.kingston.ims.diagnosis.messaging;
 import uk.ac.kingston.ims.common.events.ReportConfirmedEvent;
 import uk.ac.kingston.ims.common.events.ReportDraftedEvent;
 
-/** Program to this interface; {@link RabbitReportEventPublisher} sends to RabbitMQ. */
+/** Program to this interface; {@link OutboxReportEventPublisher} stores them in the transactional outbox (ADR-P4). */
 public interface ReportEventPublisher {
 
     /**

@@ -15,7 +15,7 @@ package uk.ac.kingston.ims.workflow.messaging;
 
 import uk.ac.kingston.ims.common.events.TaskRecordedEvent;
 
-/** Program to this interface; {@link RabbitTaskEventPublisher} sends to RabbitMQ. */
+/** Program to this interface; {@link OutboxTaskEventPublisher} stores it in the transactional outbox (ADR-P4). */
 public interface TaskEventPublisher {
 
     /**

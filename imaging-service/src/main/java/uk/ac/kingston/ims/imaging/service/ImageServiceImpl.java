@@ -6,9 +6,10 @@
  *  Author     : Shaamil
  *  Created    : 2026-12-09
  *  Purpose    : Upload sequence of CWK1 Fig. 4: validate file, check patient
- *               (PatientClient), store file (ImageStorage), save metadata,
- *               publish ImageUploadedEvent. Enforces the ownership rule on
- *               reads and audits access. Logs IDs only.
+ *               (PatientClient), store file (ImageStorage), then save the
+ *               metadata, ImageUploadedEvent and the CREATE audit record in
+ *               one transaction (transactional outbox). Enforces the
+ *               ownership rule on reads and audits access. Logs IDs only.
  *  Design ref : CWK1 Fig. 4, TRD 7.6, ADR-P4
  *  Traces to  : FR4, FR5, FR6, FR13, FR15
  * ============================================================================
@@ -21,6 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClientException;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
@@ -72,6 +74,7 @@ public class ImageServiceImpl implements ImageService {
     private final ImageFileValidator fileValidator;
     private final PatientAccessGuard patientAccessGuard;
     private final AuditPublisher auditPublisher;
+    private final TransactionOperations transactions;
 
     /**
      * @param imageRepository    metadata persistence
@@ -81,11 +84,12 @@ public class ImageServiceImpl implements ImageService {
      * @param fileValidator      file type and size checks
      * @param patientAccessGuard ownership rule with DENIED auditing
      * @param auditPublisher     audit event publisher
+     * @param transactions       runs the metadata save and the outbox writes as one transaction
      */
     public ImageServiceImpl(MedicalImageRepository imageRepository, ImageStorage imageStorage,
                             PatientClient patientClient, ImageEventPublisher eventPublisher,
                             ImageFileValidator fileValidator, PatientAccessGuard patientAccessGuard,
-                            AuditPublisher auditPublisher) {
+                            AuditPublisher auditPublisher, TransactionOperations transactions) {
         this.imageRepository = imageRepository;
         this.imageStorage = imageStorage;
         this.patientClient = patientClient;
@@ -93,12 +97,15 @@ public class ImageServiceImpl implements ImageService {
         this.fileValidator = fileValidator;
         this.patientAccessGuard = patientAccessGuard;
         this.auditPublisher = auditPublisher;
+        this.transactions = transactions;
     }
 
     /**
-     * Not one transaction on purpose: {@code save} commits on its own, so the
-     * event is only published for committed metadata (ADR-P4). If saving fails
-     * the stored file is deleted again.
+     * The file is stored first, outside the transaction (it is not in the
+     * database). The metadata, the ImageUploadedEvent and the audit record then
+     * commit together through the outbox (ADR-P4), so a committed image is
+     * always announced and a failed save announces nothing. If the transaction
+     * fails the stored file is deleted again.
      */
     @Override
     public MedicalImage upload(ImageUpload upload) {
@@ -107,21 +114,24 @@ public class ImageServiceImpl implements ImageService {
         requireActivePatient(upload.patientId());
 
         long uploadedBy = caller.personId() != null ? caller.personId() : caller.userId(); // staff ID; admin: user ID
-        MedicalImage image = MedicalImage.newUpload(upload.patientId(), upload.modality(), upload.diseaseCategory(),
+        MedicalImage newImage = MedicalImage.newUpload(upload.patientId(), upload.modality(), upload.diseaseCategory(),
                 trimToNull(upload.bodyPart()), safeFilename(upload.originalFilename()), contentType,
                 upload.sizeBytes(), uploadedBy); // Traces: FR6 (classification)
 
-        storeFile(upload, image);
+        storeFile(upload, newImage);
+        MedicalImage image;
         try {
-            image = imageRepository.save(image);
+            image = transactions.execute(status -> {
+                MedicalImage saved = imageRepository.save(newImage);
+                eventPublisher.publishImageUploaded(ImageUploadedEvent.create(saved.getId(), saved.getPatientId(),
+                        saved.getModality().name(), saved.getDiseaseCategory().name(), uploadedBy)); // Traces: FR7
+                audit(AuditAction.CREATE, saved.getId().toString(), saved.getPatientId());
+                return saved;
+            });
         } catch (RuntimeException saveFailure) {
-            deleteFileQuietly(image.getStorageKey()); // compensation: no orphan files
+            deleteFileQuietly(newImage.getStorageKey()); // compensation: no orphan files
             throw saveFailure;
         }
-
-        eventPublisher.publishImageUploaded(ImageUploadedEvent.create(image.getId(), image.getPatientId(),
-                image.getModality().name(), image.getDiseaseCategory().name(), uploadedBy)); // Traces: FR7
-        audit(AuditAction.CREATE, image.getId().toString(), image.getPatientId());
         log.info("Image uploaded imageId={} patientId={} modality={}", image.getId(), image.getPatientId(),
                 image.getModality());
         return image;

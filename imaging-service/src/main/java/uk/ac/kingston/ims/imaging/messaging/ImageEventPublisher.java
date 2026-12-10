@@ -15,7 +15,7 @@ package uk.ac.kingston.ims.imaging.messaging;
 
 import uk.ac.kingston.ims.common.events.ImageUploadedEvent;
 
-/** Program to this interface; {@link RabbitImageEventPublisher} sends to RabbitMQ. */
+/** Program to this interface; {@link OutboxImageEventPublisher} stores it in the transactional outbox (ADR-P4). */
 public interface ImageEventPublisher {
 
     /**

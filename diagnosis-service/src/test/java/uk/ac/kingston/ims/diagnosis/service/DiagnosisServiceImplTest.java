@@ -22,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.transaction.support.TransactionOperations;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 import uk.ac.kingston.ims.common.audit.PatientAccessGuard;
 import uk.ac.kingston.ims.common.error.ConflictException;
@@ -70,7 +71,8 @@ class DiagnosisServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new DiagnosisServiceImpl(repository, imagingClient, eventPublisher,
-                new PatientAccessGuard(auditPublisher, "diagnosis-service"), auditPublisher);
+                new PatientAccessGuard(auditPublisher, "diagnosis-service"), auditPublisher,
+                TransactionOperations.withoutTransaction());
         when(repository.save(any(DiagnosticReport.class))).thenAnswer(invocation -> withId(invocation.getArgument(0)));
         when(repository.saveAndFlush(any(DiagnosticReport.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }

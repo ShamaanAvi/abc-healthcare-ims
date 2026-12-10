@@ -134,6 +134,20 @@ class PatientHistoryServiceImplTest {
     }
 
     @Test
+    void taskNotChargedYet_marksTheTotalAsNotFinal() {
+        when(billingClient.getAccount(PAUL)).thenReturn(new BillingAccountResponse(PAUL, List.of(
+                charge(1, "IMAGE_UPLOAD", "XRAY", "20.00", "2026-12-01T09:00:00Z"),
+                charge(2, "IMAGE_REVIEW", "XRAY", "80.00", "2026-12-01T11:00:00Z")), new BigDecimal("100.00")));
+
+        PatientHistory history = service.getHistory(PAUL, false);
+
+        assertThat(history.partial()).isTrue(); // the CT upload's charge is still on its way (R03)
+        assertThat(history.warnings()).singleElement().asString()
+                .contains("1 recorded task(s) not charged yet");
+        assertThat(history.totalCost()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
     void billingDownGivesPartialResultNotAnError() {
         when(billingClient.getAccount(PAUL)).thenThrow(new ResourceAccessException("connection refused"));
 

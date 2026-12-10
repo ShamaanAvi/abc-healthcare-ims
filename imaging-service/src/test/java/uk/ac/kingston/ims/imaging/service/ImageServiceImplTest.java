@@ -25,6 +25,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.transaction.support.TransactionOperations;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 import uk.ac.kingston.ims.common.audit.PatientAccessGuard;
 import uk.ac.kingston.ims.common.error.DownstreamServiceException;
@@ -75,7 +76,8 @@ class ImageServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new ImageServiceImpl(repository, storage, patientClient, eventPublisher, new ImageFileValidator(),
-                new PatientAccessGuard(auditPublisher, "imaging-service"), auditPublisher);
+                new PatientAccessGuard(auditPublisher, "imaging-service"), auditPublisher,
+                TransactionOperations.withoutTransaction());
         TestTokens.signIn(new AuthenticatedUser(3L, "raj.radiologist", Roles.RADIOLOGIST, 500001L));
         when(repository.save(any(MedicalImage.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(patientClient.exists(100000L)).thenReturn(new PatientExistsResponse(true, true));

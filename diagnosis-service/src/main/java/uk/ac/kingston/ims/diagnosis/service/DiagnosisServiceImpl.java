@@ -8,7 +8,9 @@
  *  Purpose    : Report rules: one report per image, patient and modality
  *               taken from imaging-service, only the author revises a draft,
  *               confirmation happens once (409 otherwise), patients see only
- *               their own confirmed reports. Events after commit (ADR-P4).
+ *               their own confirmed reports. Events and audit records are
+ *               stored in the transactional outbox with the report change
+ *               (ADR-P4).
  *               Findings and diagnosis are never logged.
  *  Design ref : CWK1 Fig. 5, TRD 7.8, TRD 9
  *  Traces to  : FR4, FR7, FR8, FR9, FR13, FR15
@@ -22,6 +24,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
@@ -30,7 +33,6 @@ import uk.ac.kingston.ims.common.error.ConflictException;
 import uk.ac.kingston.ims.common.error.DownstreamServiceException;
 import uk.ac.kingston.ims.common.error.ForbiddenException;
 import uk.ac.kingston.ims.common.error.NotFoundException;
-import uk.ac.kingston.ims.common.events.AfterCommit;
 import uk.ac.kingston.ims.common.events.AuditAction;
 import uk.ac.kingston.ims.common.events.AuditEvent;
 import uk.ac.kingston.ims.common.events.ReportConfirmedEvent;
@@ -66,6 +68,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
     private final ReportEventPublisher eventPublisher;
     private final PatientAccessGuard patientAccessGuard;
     private final AuditPublisher auditPublisher;
+    private final TransactionOperations transactions;
 
     /**
      * @param reportRepository   report persistence
@@ -73,20 +76,23 @@ public class DiagnosisServiceImpl implements DiagnosisService {
      * @param eventPublisher     outbound event port
      * @param patientAccessGuard ownership rule with DENIED auditing
      * @param auditPublisher     audit event publisher
+     * @param transactions       runs the draft save and the outbox writes as one transaction
      */
     public DiagnosisServiceImpl(DiagnosticReportRepository reportRepository, ImagingClient imagingClient,
                                 ReportEventPublisher eventPublisher, PatientAccessGuard patientAccessGuard,
-                                AuditPublisher auditPublisher) {
+                                AuditPublisher auditPublisher, TransactionOperations transactions) {
         this.reportRepository = reportRepository;
         this.imagingClient = imagingClient;
         this.eventPublisher = eventPublisher;
         this.patientAccessGuard = patientAccessGuard;
         this.auditPublisher = auditPublisher;
+        this.transactions = transactions;
     }
 
     /**
-     * Not one transaction on purpose: the image lookup is an HTTP call, and
-     * {@code save} commits on its own before the event is published (ADR-P4).
+     * The image lookup is an HTTP call and stays outside the transaction; the
+     * report, its ReportDraftedEvent and the audit record then commit together
+     * through the outbox (ADR-P4).
      */
     @Override
     public DiagnosticReport draftReport(UUID imageId, String findings, String diagnosis) {
@@ -95,16 +101,20 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             throw new ConflictException("Image " + imageId + " already has a report");
         }
         ImageSummaryResponse image = fetchImage(imageId);
-        DiagnosticReport report = DiagnosticReport.draft(image.patientId(), imageId, image.modality(),
+        DiagnosticReport draft = DiagnosticReport.draft(image.patientId(), imageId, image.modality(),
                 staffId(caller), findings.trim(), diagnosis.trim()); // Traces: FR8 (DRAFT, linked to image and patient)
+        DiagnosticReport report;
         try {
-            report = reportRepository.save(report);
+            report = transactions.execute(status -> {
+                DiagnosticReport saved = reportRepository.save(draft);
+                eventPublisher.publishReportDrafted(ReportDraftedEvent.create(saved.getId(), imageId,
+                        saved.getPatientId(), saved.getModality(), saved.getRadiologistId())); // Traces: FR7
+                audit(AuditAction.CREATE, saved.getId().toString(), saved.getPatientId());
+                return saved;
+            });
         } catch (DataIntegrityViolationException concurrentDraft) { // unique image_id
             throw new ConflictException("Image " + imageId + " already has a report", concurrentDraft);
         }
-        eventPublisher.publishReportDrafted(ReportDraftedEvent.create(report.getId(), imageId, report.getPatientId(),
-                report.getModality(), report.getRadiologistId())); // Traces: FR7 (IMAGE_REVIEW task)
-        audit(AuditAction.CREATE, report.getId().toString(), report.getPatientId());
         log.info("Report drafted reportId={} imageId={} patientId={}", report.getId(), imageId, report.getPatientId());
         return report;
     }
@@ -136,7 +146,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         }
         ReportConfirmedEvent event = ReportConfirmedEvent.create(report.getId(), report.getImageId(),
                 report.getPatientId(), report.getModality(), report.getConfirmedBy());
-        AfterCommit.run(() -> eventPublisher.publishReportConfirmed(event)); // ADR-P4
+        eventPublisher.publishReportConfirmed(event); // ADR-P4: outbox row commits with the confirmation
         audit(AuditAction.UPDATE, String.valueOf(reportId), report.getPatientId());
         log.info("Report confirmed reportId={} doctorId={}", reportId, report.getConfirmedBy());
         return report;
