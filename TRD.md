@@ -172,6 +172,19 @@ Token revocation classes added in Phase 8R (R02, ADR-P6):
 | `messaging.RevocationEventListener` | listens on the instance's own exclusive auto-delete queue `ims.revocation.<app>.<random>`; requests a snapshot when its consumer starts |
 | `config.ImsRevocationAutoConfiguration` | declares the list, queue, bindings and listener when a `RabbitTemplate` is present (servlet services and the gateway) |
 
+Transactional outbox classes added in Phase 8R (R03, ADR-P4):
+
+| Class / interface | Purpose |
+|---|---|
+| `outbox.EventOutbox` (interface) + `TransactionalEventOutbox` | `enqueue(routingKey, eventId, event)`: stores the event JSON in the caller's transaction (refuses without one) and wakes the relay after commit |
+| `outbox.OutboxRepository` (interface) + `JdbcOutboxRepository` | the `ims_event_outbox` table in the service's own database (plain JDBC, created on start-up): insert, lock due rows (`FOR UPDATE SKIP LOCKED` on PostgreSQL), mark sent or failed, backlog, retention |
+| `outbox.OutboxMessage` (record) | one stored event: `eventId, routingKey, eventType, payload, correlationId, attempts` |
+| `outbox.EventSender` (interface) + `RabbitEventSender` | sends one stored event with publisher confirms and `mandatory`; anything but a confirmed, routed message throws `EventNotDeliveredException` |
+| `outbox.OutboxRelay` | lifecycle bean with its own thread: after each commit and every `ims.outbox.poll-interval` (1 s) sends due events, retries with backoff (1 s doubling to 60 s), logs a stuck backlog at ERROR, deletes sent rows after 7 days |
+| `outbox.OutboxProperties` (record) | `ims.outbox.*` settings, all with defaults |
+| `audit.OutboxAuditPublisher` | `AuditPublisher` for services with a database: successful-change audits commit with the change; denials, failures, reads and logins get their own transaction; never dropped |
+| `config.ImsOutboxAutoConfiguration` | wires the above when a `DataSource`, a Rabbit `ConnectionFactory` and a transaction manager exist (every business service, not the gateway) |
+
 Auto-configuration: expose via `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` so services just add the dependency.
 
 ## 6. Security design
@@ -320,7 +333,7 @@ Implementations: `LocalImageStorage` (`@Profile("!s3")`, root dir from `ims.stor
 | GET | `/api/images/{id}/content` | staff; PATIENT(own) | streams file with content type |
 
 As implemented (Phase 4):
-- Packages: `domain` (`MedicalImage`, `ImageModality`, `DiseaseCategory`), `repository` (`MedicalImageRepository` with `JpaSpecificationExecutor`, `ImageSpecifications`), `storage` (`ImageStorage`, `LocalImageStorage`, `S3ImageStorage`, `StorageProperties`, `ImageStorageException`), `service` (`ImageService` / `ImageServiceImpl`, `ImageFileValidator`, records `ImageUpload`, `ImageFilter`, `ImageContent`), `client` (`PatientClient`, `PatientExistsResponse`), `messaging` (`ImageEventPublisher` interface, `RabbitImageEventPublisher`), `api` (`ImageController`, `ImageMapper`, `ImageResponse`), `config` (`HttpClientsConfig`, `StorageConfig`), `seed` (`SeedImagesRunner`).
+- Packages: `domain` (`MedicalImage`, `ImageModality`, `DiseaseCategory`), `repository` (`MedicalImageRepository` with `JpaSpecificationExecutor`, `ImageSpecifications`), `storage` (`ImageStorage`, `LocalImageStorage`, `S3ImageStorage`, `StorageProperties`, `ImageStorageException`), `service` (`ImageService` / `ImageServiceImpl`, `ImageFileValidator`, records `ImageUpload`, `ImageFilter`, `ImageContent`), `client` (`PatientClient`, `PatientExistsResponse`), `messaging` (`ImageEventPublisher` interface, `OutboxImageEventPublisher` (Phase 8R; was `RabbitImageEventPublisher`)), `api` (`ImageController`, `ImageMapper`, `ImageResponse`), `config` (`HttpClientsConfig`, `StorageConfig`), `seed` (`SeedImagesRunner`).
 - `MedicalImage` is immutable: factories `newUpload(...)` (random UUID, now) and `withId(...)` (fixed seed data). The storage key is derived from ID and upload month (`storageKeyFor`) and is never returned by the API; responses carry `contentUrl` instead.
 - Upload (`ImageServiceImpl.upload`, CWK1 Fig. 4): `ImageFileValidator` (non-empty, at most 50 MB, declared type PNG / JPEG / DICOM or a `.dcm` name, and the file's first bytes must match that type), then `PatientClient.exists` (unknown or inactive patient: 404; patient-service failure or timeout: 502), then `ImageStorage.store`, then `save`. Upload is not one transaction: `save` commits by itself, so `ImageUploadedEvent` is published only for committed metadata (ADR-P4); if `save` fails the stored file is deleted again. `uploadedBy` is the caller's `personId` (staff ID); an ADMIN has none, so their user ID is used.
 - The service layer takes Spring's `InputStreamSource` (a `MultipartFile` is one), so it does not depend on Spring MVC. The original file name is reduced to a printable base name and used for display only.
@@ -353,7 +366,7 @@ After saving, publish `TaskRecordedEvent`. Skip if `sourceEventId` already proce
 Index: `(patient_id, timestamp)`.
 
 As implemented (Phase 5):
-- Packages: `domain` (`WorkflowTask`, `TaskType`), `repository` (`WorkflowTaskRepository`), `messaging` (`WorkflowEventListener`, `TaskEventPublisher` interface, `RabbitTaskEventPublisher`), `service` (`WorkflowService` / `WorkflowServiceImpl`), `client` (`PatientClient`, `PatientExistsResponse`), `api` (`WorkflowController`, `TaskMapper`, `TaskRequest`, `TaskResponse`), `config` (`MessagingConfig`, `HttpClientsConfig`).
+- Packages: `domain` (`WorkflowTask`, `TaskType`), `repository` (`WorkflowTaskRepository`), `messaging` (`WorkflowEventListener`, `TaskEventPublisher` interface, `OutboxTaskEventPublisher` (Phase 8R; was `RabbitTaskEventPublisher`)), `service` (`WorkflowService` / `WorkflowServiceImpl`), `client` (`PatientClient`, `PatientExistsResponse`), `api` (`WorkflowController`, `TaskMapper`, `TaskRequest`, `TaskResponse`), `config` (`MessagingConfig`, `HttpClientsConfig`).
 - The `timestamp` field is stored in column `task_timestamp` (`timestamp` is an SQL keyword); the index is `(patient_id, task_timestamp)`. Event tasks take their time from the event (`occurredAt`), so the timeline shows when the step happened, not when it was processed.
 - `WorkflowEventListener` is a class-level `@RabbitListener(queues = "workflow.events.q")` with one `@RabbitHandler` per event type; the JSON converter picks the type from the `__TypeId__` header.
 - Idempotency: `WorkflowTask.sourceEventId` is unique. A redelivered event finds its task (`findBySourceEventId`) and creates nothing; two copies processed at the same moment hit the unique constraint and the second is acknowledged as a duplicate. A duplicate is announced again with the same `taskId`; billing ignores a `taskId` it has charged, so this also recovers a `TaskRecordedEvent` that was lost after the commit.
@@ -386,7 +399,7 @@ public void revise(String findings, String diagnosis) { /* only when DRAFT, else
 | GET | `/api/reports/pending` | DOCTOR | status DRAFT, oldest first |
 
 As implemented (Phase 5):
-- Packages: `domain` (`DiagnosticReport`, `ReportStatus`), `repository` (`DiagnosticReportRepository`), `client` (`ImagingClient`, `ImageSummaryResponse`), `messaging` (`ReportEventPublisher` interface, `RabbitReportEventPublisher`), `service` (`DiagnosisService` / `DiagnosisServiceImpl`), `api` (`ReportController`, `ReportMapper`, `ReportRequest`, `ReportRevisionRequest`, `ReportResponse`), `config` (`HttpClientsConfig`), `seed` (`SeedReportsRunner`).
+- Packages: `domain` (`DiagnosticReport`, `ReportStatus`), `repository` (`DiagnosticReportRepository`), `client` (`ImagingClient`, `ImageSummaryResponse`), `messaging` (`ReportEventPublisher` interface, `OutboxReportEventPublisher` (Phase 8R; was `RabbitReportEventPublisher`)), `service` (`DiagnosisService` / `DiagnosisServiceImpl`), `api` (`ReportController`, `ReportMapper`, `ReportRequest`, `ReportRevisionRequest`, `ReportResponse`), `config` (`HttpClientsConfig`), `seed` (`SeedReportsRunner`).
 - `DiagnosticReport.confirm(Long doctorId)` and `revise(findings, diagnosis)` hold the state rules (409 "Report already confirmed"; a confirmed report cannot be revised). Overloads with a fixed time exist for the seed. A `@Version` column makes two simultaneous confirmations safe: the loser's optimistic-lock failure is turned into the same 409.
 - One report per image: `image_id` is unique; drafting a second report is 409.
 - `POST /api/reports` takes `patientId` and `modality` from `ImagingClient.getImage` (unknown image: 404; imaging-service failure: 502), never from the client. The radiologist ID is the caller's staff ID. `PUT /api/reports/{id}` is allowed only for the radiologist who drafted it (403 otherwise).
@@ -458,10 +471,12 @@ As implemented (Phase 3, Boot 4.1 / Cloud 2025.1): each service registers its cl
 - Exchange: `ims.events`, type topic, durable.
 - Queues (durable, each with DLX `ims.dlx` and DLQ): `workflow.events.q`, `billing.tasks.q`, `audit.q`.
 - Message converter: JSON (Jackson). Include `__TypeId__` mapping or use a per-listener typed method with `@Payload`. Prefer one listener method per event type with distinct routing keys.
-- Publishing: after DB commit (use `TransactionSynchronization.afterCommit` or `@TransactionalEventListener(phase = AFTER_COMMIT)` to publish), so events never reference rolled-back data. Mention outbox pattern as a production improvement.
+- Publishing: through the transactional outbox (Phase 8R, ADR-P4). The event row commits with the business change, so events never reference rolled-back data and a committed change is never left unannounced; the relay sends it with publisher confirms and retries until confirmed. Delivery is at least once; consumers stay idempotent. (Phases 4 to 6 published directly after commit; R03 showed that loses events when the broker is down.)
 - Retry: Spring AMQP retry 3 attempts with backoff, then DLQ.
 
 As implemented (Phase 5): `ims-common` provides `ImsQueues.consumerQueue(queue, dlq, routingKeys...)`, which declares the durable queue with `x-dead-letter-exchange = ims.dlx` and `x-dead-letter-routing-key = <dlq>`, the DLQ bound to `ims.dlx`, and the bindings to `ims.events`; each consumer exposes the result as a `Declarables` bean (`workflow.events.q` / `workflow.events.dlq`, `billing.tasks.q` / `billing.tasks.dlq`; `audit.q` / `audit.dlq` in Phase 6). Queue names are constants in `EventRouting`. `AfterCommit.run(action)` registers a `TransactionSynchronization` (runs at once when no transaction is active). Consumers set `spring.rabbitmq.listener.simple.retry` (enabled, 3 attempts, 1 s initial interval, multiplier 2) and `default-requeue-rejected: false`, so a message that still fails goes to its DLQ instead of looping.
+
+As implemented (Phase 8R, R03): every service with a database sets `spring.rabbitmq.publisher-confirm-type: correlated` and `spring.rabbitmq.publisher-returns: true`; the outbox refuses to start without them. The patient history (`GET /api/patients/{id}/history`) marks itself `partial`, with the warning "N recorded task(s) not charged yet; the total may still rise", while a task has no charge yet, so a lagging total is never shown as final. A message that keeps failing in a consumer ends in its `*.dlq`, visible in the RabbitMQ management UI, from where it can be moved back once fixed. Check: `scripts/event-delivery-check.sh`.
 
 Revocation (Phase 8R, ADR-P6): routing keys `account.disabled`, `account.revocations` and `account.revocations.request` on `ims.events`. These are not work items, so they do not use durable queues or DLQs: each consuming instance (gateway and services) has its own exclusive, auto-delete queue, so every instance sees every message, and the 30 s snapshot replaces anything missed. auth-service answers requests from its own anonymous queue.
 
@@ -601,6 +616,6 @@ As implemented (Phase 8): the gateway sets `X-Correlation-Id` (or keeps the call
 - ADR-P1 Framework versions (Boot 4 / Cloud 2025.1, or fallback).
 - ADR-P2 HS256 shared secret in prototype vs Cognito RS256 in production.
 - ADR-P3 Single Postgres container with 8 databases vs one per service.
-- ADR-P4 Events published after commit vs transactional outbox.
+- ADR-P4 Events published after commit vs transactional outbox (decided in Phase 8R: transactional outbox).
 - ADR-P5 Local file storage default, S3 adapter via profile.
 - ADR-P6 Revoking issued tokens when an account is disabled: events plus snapshot over RabbitMQ, fail closed (Phase 8R).

@@ -8,4 +8,6 @@ Improvements deliberately left out of the prototype (CLAUDE.md golden rule 10). 
 | Revocation through the identity provider's session-validity endpoint, or a shared cache such as Redis, instead of the broker-fed in-memory list | New infrastructure; the event and snapshot design meets the R02 bound with the existing broker | ADR-P6 |
 | Snapshot limited to accounts disabled within the last token lifetime (60 minutes) | The full list is a few bytes at prototype scale | ADR-P6 |
 | Per-service RabbitMQ users allowed to publish only their own routing keys | One shared broker user is enough for a local prototype; recorded as the revocation trust boundary | ADR-P6 |
-| Transactional outbox for events | After-commit publishing is enough for the prototype | ADR-P4 |
+| Change-data-capture relay (for example Debezium) instead of the polling outbox relay | The polling relay is enough at prototype volume; the outbox itself is implemented (Phase 8R) | ADR-P4 |
+| Orphan-file sweep: delete stored image files that have no metadata row (only a crash between storing the file and committing the metadata leaves one) | Storage cost only; no record or event refers to such a file | ADR-P4 |
+| Metrics and alerts for the outbox backlog and the dead-letter queues (today: ERROR log lines and the RabbitMQ management UI) | No monitoring stack in the prototype | ADR-P4 |
