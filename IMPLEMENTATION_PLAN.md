@@ -97,7 +97,7 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 
 - [x] **8.1** CLI: `ImsCliApplication`, `ConsoleMenu` (`switch`), `ApiClient`, `CliCommand` interface + one class per menu item, `TablePrinter`. Fat jar via maven-shade or spring-boot-maven-plugin-free assembly.
 - [x] **8.2** Hardening: validation messages, 404/409 paths, correlation IDs in logs, healthchecks in compose, JVM memory limits.
-- [ ] **8.3** JaCoCo report; reach ≥ 70% on `service` + `domain` packages of core services.
+- [x] **8.3** JaCoCo report; reach ≥ 70% on `service` + `domain` packages of core services.
 - [ ] **8.4** Clean-machine test: `docker compose down -v && docker compose up --build`; run smoke test; run CLI.
 
 **Gate 8:** PRD Section 12 success criteria all true.

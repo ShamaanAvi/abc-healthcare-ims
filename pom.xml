@@ -111,4 +111,35 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <build>
+        <plugins>
+            <!--
+              Test coverage (TRD 15, IMPLEMENTATION_PLAN 8.3). The agent runs
+              with every module's unit tests; each module then writes
+              target/site/jacoco/{index.html,jacoco.csv}.
+              scripts/coverage-summary.sh adds up the service and domain
+              packages. Version managed by the Spring Boot parent.
+            -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
