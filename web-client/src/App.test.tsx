@@ -16,7 +16,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import { getHistory } from './api/patientApi';
+import { getHistory, searchPatients } from './api/patientApi';
 import { listPendingReports } from './api/reportApi';
 import { renderWithProviders, sessionFor } from './test/renderWithProviders';
 
@@ -29,12 +29,19 @@ describe('App routes', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('opens the doctor landing page from /', async () => {
+  it('opens the doctor landing page (patient lookup) from /', async () => {
+    vi.mocked(searchPatients).mockReset();
+    vi.mocked(searchPatients).mockResolvedValue({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    renderWithProviders(<App />, '/', sessionFor('DOCTOR', 500000));
+    expect(await screen.findByRole('heading', { name: 'Find patient' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pending reports' })).toBeInTheDocument();
+  });
+
+  it('opens the pending-reports page for a doctor', async () => {
     vi.mocked(listPendingReports).mockReset();
     vi.mocked(listPendingReports).mockResolvedValue([]);
-    renderWithProviders(<App />, '/', sessionFor('DOCTOR', 500000));
+    renderWithProviders(<App />, '/doctor/pending', sessionFor('DOCTOR', 500000));
     expect(await screen.findByRole('heading', { name: 'Reports waiting for confirmation' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Find patient' })).toBeInTheDocument();
   });
 
   it('takes a patient from /me to their own history', async () => {
