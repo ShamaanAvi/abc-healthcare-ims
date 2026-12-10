@@ -104,6 +104,29 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 
 Gate 8 result (2026-12-10): Must FRs pass through the gateway (smoke test £252.00, Gate 7 browser run, CLI demo step 8 on fresh data); every CWK1 Figure 3 class exists under the same name; 270 tests pass and service/domain coverage is 90.7%. Open: a clean start took about 6 minutes on a 4 GB Docker VM (200 s image build + 157 s to healthy), above the 5-minute target; presentation and the README GAI section belong to Phase 9.
 
+## Phase 8R: Remediation (see `Remediation.md`)
+
+Technical remediation of Phases 0 to 8 after the 10 December 2026 review. It does not replace any earlier phase, and the Gate 8 result above stays as the historical record. Work one package at a time; record evidence in `docs/remediation/`.
+
+- [x] **R00** Baseline and scope: revision, environment, versions, fresh test/coverage/start-up baseline, open questions. Evidence: `docs/remediation/R00-baseline.md`.
+- [ ] **R01** Measure and improve clean start-up (target 300 s cold build-to-ready; warm restart reported separately). Tool: `scripts/measure-startup.ps1`.
+- [ ] **R02** Account disabling and revocation of already-issued tokens.
+- [ ] **R03** Event delivery reliability and billing consistency (ADR-P4).
+- [ ] **R04** Local deployment defaults (ports, secrets, CORS) and production boundary.
+- [ ] **R05** Role/ownership matrix and audit coverage, including negative paths.
+- [ ] **R06** Graphical-interface interpretation (conditional).
+- [ ] **R07** Storage portability and cloud-readiness claims.
+- [ ] **R08** Full regression and independent verification; documentation consistency pass.
+
+| Gate | Work | Pass condition |
+|---|---|---|
+| 8R.0 | R00 | Exact revision, current requirements, measured baseline and open questions recorded |
+| 8R.1 | R02, R04, R05 | Disabled-token behaviour, network exposure, role/ownership and audit verification meet documented policy |
+| 8R.2 | R03 | Normal and failure/replay scenarios verified; no silent failure in claimed reliable paths |
+| 8R.3 | R01 | Comparable benchmark, healthy stack, passing smoke test; target met or limitation documented |
+| 8R.4 | R06, R07 | Conditional requirements resolved or explicitly open; clients and storage portability verified |
+| 8R.5 | R08 | Full regression evidence recorded; Markdown reconciled; governance questions resolved or disclosed |
+
 ## Phase 9: Submission package (see `PRESENTATION_AND_DEMO_GUIDE.md`)
 
 - [ ] **9.1** README.md final (template in the guide), including credentials and the "Acknowledgement of GAI Contribution" section.
