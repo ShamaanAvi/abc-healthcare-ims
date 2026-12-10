@@ -29,6 +29,10 @@ spring:
     host: ${RABBIT_HOST:localhost}
     username: ${RABBIT_USER:guest}
     password: ${RABBIT_PASSWORD:guest}
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s                 # instance list refresh; the 35 s default fails calls after start-up (Phase 8R R01)
   http:
     serviceclient:
       imaging-service:          # group name = Eureka service ID (load-balanced)

@@ -38,6 +38,10 @@ spring:
           max-attempts: 3                 # TRD 9: 3 attempts with backoff, then DLQ
           initial-interval: 1s
           multiplier: 2
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s                 # instance list refresh; the 35 s default fails calls after start-up (Phase 8R R01)
   http:
     serviceclient:
       patient-service:          # group name = Eureka service ID (load-balanced)

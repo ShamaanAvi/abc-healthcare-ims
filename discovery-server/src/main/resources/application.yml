@@ -27,6 +27,11 @@ eureka:
     enable-self-preservation: false        # local prototype only (TRD 7.1)
     eviction-interval-timer-in-ms: 5000
     wait-time-in-ms-when-sync-empty: 0
+    # Serve registry reads from the read-write cache, which is invalidated on
+    # every registration. The default read-only cache refreshes only every
+    # 30 s, so clients saw new instances up to 30 s late and calls failed with
+    # "No instances available" just after start-up (Phase 8R R01).
+    use-read-only-response-cache: false
 
 management:
   endpoints:

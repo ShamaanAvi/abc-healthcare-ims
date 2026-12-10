@@ -64,6 +64,7 @@ services:
       timeout: 5s
       retries: 20
       start_period: 10s
+      start_interval: 1s
     restart: unless-stopped
 
   rabbitmq:
@@ -86,6 +87,7 @@ services:
       timeout: 10s
       retries: 12
       start_period: 20s
+      start_interval: 3s                # each check starts an Erlang VM, so not every second
     restart: unless-stopped
 
   # ---- platform services ----------------------------------------------------
@@ -108,7 +110,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   api-gateway:
@@ -134,7 +136,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   # ---- business services ----------------------------------------------------
@@ -164,7 +166,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   patient-service:
@@ -185,8 +187,6 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
-      auth-service:
-        condition: service_healthy
     mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
@@ -194,7 +194,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   staff-service:
@@ -215,8 +215,6 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
-      auth-service:
-        condition: service_healthy
     mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
@@ -224,7 +222,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   imaging-service:
@@ -259,7 +257,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   workflow-service:
@@ -287,7 +285,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   diagnosis-service:
@@ -315,7 +313,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   # billing-service is safe to stop at any time: task.recorded events wait in
@@ -345,7 +343,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   audit-service:
@@ -372,7 +370,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
-      start_interval: 5s
+      start_interval: 2s                # poll fast while starting so dependants start sooner (Phase 8R R01)
     restart: unless-stopped
 
   web-client:

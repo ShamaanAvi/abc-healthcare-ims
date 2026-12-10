@@ -34,6 +34,10 @@ spring:
     multipart:
       max-file-size: 50MB       # FR5; same limit as the gateway
       max-request-size: 51MB    # file plus the small form fields
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s                 # instance list refresh; the 35 s default fails calls after start-up (Phase 8R R01)
   http:
     serviceclient:
       patient-service:          # group name = Eureka service ID (load-balanced)
