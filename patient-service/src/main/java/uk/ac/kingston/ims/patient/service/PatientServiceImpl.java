@@ -24,8 +24,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
 import uk.ac.kingston.ims.common.audit.PatientAccessGuard;
 import uk.ac.kingston.ims.common.error.NotFoundException;
@@ -134,7 +132,7 @@ public class PatientServiceImpl implements PatientService {
         patient.updateDetails(request.fullName(), PatientMapper.toAddress(request.address()),
                 request.dateOfBirth(), request.email(), request.phone(), request.nhsNumber(),
                 request.conditions());
-        auditAfterCommit(AuditAction.UPDATE, patientId);
+        auditWithChange(AuditAction.UPDATE, patientId);
         log.info("Patient updated patientId={}", patientId);
         return patient;
     }
@@ -188,18 +186,12 @@ public class PatientServiceImpl implements PatientService {
         auditPublisher.publish(auditEvent(action, patientId));
     }
 
-    /** Inside a transaction, publish only after commit (ADR-P4). */
-    private void auditAfterCommit(AuditAction action, long patientId) {
+    /**
+     * Stores the audit event in the outbox inside the current transaction (ADR-P4): it is sent
+     * only if the change commits. Never call this from an afterCommit callback.
+     */
+    private void auditWithChange(AuditAction action, long patientId) {
         AuditEvent event = auditEvent(action, patientId);
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            auditPublisher.publish(event);
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                auditPublisher.publish(event);
-            }
-        });
+        auditPublisher.publish(event);
     }
 }

@@ -30,6 +30,8 @@ spring:
     host: ${RABBIT_HOST:localhost}
     username: ${RABBIT_USER:guest}
     password: ${RABBIT_PASSWORD:guest}
+    publisher-confirm-type: correlated   # outbox relay waits for the broker to confirm (ADR-P4)
+    publisher-returns: true              # an unroutable event counts as not delivered
   servlet:
     multipart:
       max-file-size: 50MB       # FR5; same limit as the gateway

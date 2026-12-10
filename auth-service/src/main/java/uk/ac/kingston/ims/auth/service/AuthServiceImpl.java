@@ -23,8 +23,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import uk.ac.kingston.ims.auth.domain.Role;
 import uk.ac.kingston.ims.auth.domain.UserAccount;
 import uk.ac.kingston.ims.auth.messaging.AccountEventPublisher;
@@ -140,7 +138,7 @@ public class AuthServiceImpl implements AuthService {
             throw new ConflictException("Username or person already has a login");
         }
         AuthenticatedUser caller = CurrentUser.optional().orElse(null);
-        auditAfterCommit(caller, AuditAction.CREATE, account);
+        auditWithChange(caller, AuditAction.CREATE, account);
         log.info("Account created userId={} role={} personId={}", account.getId(), role, personId);
         return account;
     }
@@ -152,7 +150,7 @@ public class AuthServiceImpl implements AuthService {
         UserAccount account = userAccountRepository.findByPersonId(personId)
                 .orElseThrow(() -> new NotFoundException("No login found for person " + personId));
         account.disable();
-        auditAfterCommit(CurrentUser.optional().orElse(null), AuditAction.UPDATE, account);
+        auditWithChange(CurrentUser.optional().orElse(null), AuditAction.UPDATE, account);
         long userId = account.getId();
         // Traces: FR2, FR3 - tokens already issued to this login stop working (ADR-P6).
         // After commit, so a rolled-back disable never revokes anyone.
@@ -185,20 +183,14 @@ public class AuthServiceImpl implements AuthService {
                 accountId == null ? null : accountId.toString(), patientId, SERVICE_NAME, outcome));
     }
 
-    /** Publishes only once the transaction has committed (ADR-P4), never for rolled-back changes. */
-    private void auditAfterCommit(AuthenticatedUser caller, AuditAction action, UserAccount account) {
+    /**
+     * Stores the audit event in the outbox inside the current transaction (ADR-P4): it is sent
+     * only if the change commits. Never call this from an afterCommit callback.
+     */
+    private void auditWithChange(AuthenticatedUser caller, AuditAction action, UserAccount account) {
         AuditEvent event = AuditEvent.create(caller == null ? null : caller.userId(),
                 caller == null ? null : caller.role(), action, RESOURCE_TYPE, account.getId().toString(),
                 patientIdOf(account), SERVICE_NAME, AuditEvent.OUTCOME_SUCCESS);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    auditPublisher.publish(event);
-                }
-            });
-        } else {
-            auditPublisher.publish(event);
-        }
+        auditPublisher.publish(event);
     }
 }

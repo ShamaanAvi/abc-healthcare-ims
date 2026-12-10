@@ -1,0 +1,17 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : ims-common
+#  File       : application.yml (test)
+#  Author     : Shaamil
+#  Created    : 2026-12-11
+#  Purpose    : Settings for the test application in ims-common's context
+#               tests. H2 is on the test classpath, so the test app gets a
+#               DataSource and with it the transactional outbox, which needs
+#               publisher confirms and returns, exactly like every service.
+#  Design ref : ADR-P4 (transactional outbox)
+#  Traces to  : NFR3
+# ============================================================================
+spring:
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
