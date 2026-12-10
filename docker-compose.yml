@@ -107,7 +107,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 30s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   api-gateway:
@@ -132,7 +133,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 30s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   # ---- business services ----------------------------------------------------
@@ -161,7 +163,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 40s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   patient-service:
@@ -190,7 +193,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 40s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   staff-service:
@@ -219,7 +223,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 40s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   imaging-service:
@@ -253,7 +258,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 40s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   workflow-service:
@@ -280,7 +286,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 40s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   diagnosis-service:
@@ -307,7 +314,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 40s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   # billing-service is safe to stop at any time: task.recorded events wait in
@@ -336,7 +344,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 40s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   audit-service:
@@ -362,7 +371,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 40s
+      start_period: 180s                # cold start: every JVM boots at once (auth took ~180 s on a 4 GB VM)
+      start_interval: 5s
     restart: unless-stopped
 
   web-client:

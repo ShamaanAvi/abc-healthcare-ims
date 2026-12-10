@@ -98,9 +98,11 @@ Deadline: **15 January 2027**. Suggested calendar (adjust to your availability):
 - [x] **8.1** CLI: `ImsCliApplication`, `ConsoleMenu` (`switch`), `ApiClient`, `CliCommand` interface + one class per menu item, `TablePrinter`. Fat jar via maven-shade or spring-boot-maven-plugin-free assembly.
 - [x] **8.2** Hardening: validation messages, 404/409 paths, correlation IDs in logs, healthchecks in compose, JVM memory limits.
 - [x] **8.3** JaCoCo report; reach ≥ 70% on `service` + `domain` packages of core services.
-- [ ] **8.4** Clean-machine test: `docker compose down -v && docker compose up --build`; run smoke test; run CLI.
+- [x] **8.4** Clean-machine test: `docker compose down -v && docker compose up --build`; run smoke test; run CLI.
 
 **Gate 8:** PRD Section 12 success criteria all true.
+
+Gate 8 result (2026-12-10): Must FRs pass through the gateway (smoke test £252.00, Gate 7 browser run, CLI demo step 8 on fresh data); every CWK1 Figure 3 class exists under the same name; 270 tests pass and service/domain coverage is 90.7%. Open: a clean start took about 6 minutes on a 4 GB Docker VM (200 s image build + 157 s to healthy), above the 5-minute target; presentation and the README GAI section belong to Phase 9.
 
 ## Phase 9: Submission package (see `PRESENTATION_AND_DEMO_GUIDE.md`)
 
