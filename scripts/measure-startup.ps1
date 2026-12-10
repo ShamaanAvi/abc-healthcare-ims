@@ -91,16 +91,23 @@ if ($Mode -eq 'cold') {
 }
 
 # ---- start ----------------------------------------------------------------
+# `up -d` blocks until every depends_on condition (service_healthy) holds, so
+# it runs in the background while health is polled; otherwise every service
+# that becomes healthy before `up` returns would be timed at `up`'s return.
 $upStart = Get-Date
-docker compose up -d
-if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed' }
-$createSeconds = Get-Elapsed $upStart
-Write-Host "containers created/started: ${createSeconds}s"
+$upProcess = Start-Process -FilePath 'docker' -ArgumentList 'compose', 'up', '-d' -NoNewWindow -PassThru
+$null = $upProcess.Handle   # keeps ExitCode readable after the process ends
+$createSeconds = $null
 
 $healthyAt = @{}
 $eurekaSeconds = $null
 $gatewaySeconds = $null
 while ((Get-Elapsed $upStart) -lt $TimeoutSeconds) {
+    if ($null -eq $createSeconds -and $upProcess.HasExited) {
+        if ($upProcess.ExitCode -ne 0) { throw "docker compose up failed (exit $($upProcess.ExitCode))" }
+        $createSeconds = Get-Elapsed $upStart
+        Write-Host "  docker compose up -d returned at ${createSeconds}s"
+    }
     foreach ($service in $Services) {
         if ($healthyAt.ContainsKey($service)) { continue }
         $state = docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "ims-$service" 2>$null
@@ -122,7 +129,7 @@ while ((Get-Elapsed $upStart) -lt $TimeoutSeconds) {
         $gatewaySeconds = Get-Elapsed $upStart
         Write-Host "  first authenticated gateway call OK at ${gatewaySeconds}s"
     }
-    if ($healthyAt.Count -eq $Services.Count -and $null -ne $eurekaSeconds -and $null -ne $gatewaySeconds) { break }
+    if ($healthyAt.Count -eq $Services.Count -and $null -ne $eurekaSeconds -and $null -ne $gatewaySeconds -and $null -ne $createSeconds) { break }
     Start-Sleep -Seconds $PollSeconds
 }
 $allHealthy = if ($healthyAt.Count -eq $Services.Count) { ($healthyAt.Values | Measure-Object -Maximum).Maximum } else { $null }
@@ -152,7 +159,7 @@ $row = [ordered]@{
     cpus          = $cpus
     mem_gb        = $memGb
     build_s       = $buildSeconds
-    create_s      = $createSeconds
+    up_returned_s = $createSeconds
 }
 foreach ($service in $Services) { $row["${service}_s"] = $healthyAt[$service] }
 $row['all_healthy_s'] = $allHealthy
