@@ -30,7 +30,9 @@ param(
     [string]$Eureka = 'http://localhost:8761'
 )
 
-$ErrorActionPreference = 'Stop'
+# Not 'Stop': Windows PowerShell 5.1 turns docker's progress output on stderr
+# into terminating errors. Native failures are checked with $LASTEXITCODE.
+$ErrorActionPreference = 'Continue'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
 
@@ -65,7 +67,7 @@ function Get-RegisteredApps {
 }
 
 $commit = (git rev-parse --short HEAD).Trim()
-$dirty = if (git status --porcelain) { '+dirty' } else { '' }
+$dirty = if (git status --porcelain --untracked-files=no) { '+dirty' } else { '' }
 $dockerInfo = docker info --format '{{.NCPU}}|{{.MemTotal}}|{{.ServerVersion}}'
 $cpus, $memBytes, $dockerVersion = $dockerInfo.Split('|')
 $memGb = [math]::Round([double]$memBytes / 1GB, 1)
@@ -73,9 +75,9 @@ Write-Host "Mode=$Mode commit=$commit$dirty docker=$dockerVersion cpus=$cpus mem
 
 # ---- reset ----------------------------------------------------------------
 if ($Mode -eq 'cold') {
-    docker compose --profile s3 down -v --remove-orphans | Out-Null
+    docker compose --profile s3 down -v --remove-orphans 2>&1 | Out-Null
 } else {
-    docker compose down --remove-orphans | Out-Null
+    docker compose down --remove-orphans 2>&1 | Out-Null
 }
 
 # ---- build ----------------------------------------------------------------
