@@ -158,6 +158,20 @@ Supporting classes added during Phase 1 (helpers around the contracts above; no 
 | `web.CorrelationId`, `web.CorrelationIdFilter` | `X-Correlation-Id` header / MDC key; servlet filter binding it to logs |
 | `config.ImsJwtAutoConfiguration`, `ImsWebAutoConfiguration`, `ImsSecurityAutoConfiguration`, `ImsAuditAutoConfiguration` | the auto-configurations listed in the imports file, each gated on its classes so the reactive gateway only gets `JwtService` |
 
+Token revocation classes added in Phase 8R (R02, ADR-P6):
+
+| Class / interface | Purpose |
+|---|---|
+| `events.AccountDisabledEvent` (record) | `eventId, occurredAt, userId long`; routing key `account.disabled` |
+| `events.RevokedAccountsSnapshot` (record) | `eventId, occurredAt, disabledUserIds Set<Long>` (every disabled account); routing key `account.revocations` |
+| `events.RevocationSnapshotRequest` (record) | `eventId, occurredAt, sourceService`; routing key `account.revocations.request`, answered by auth-service |
+| `security.RevocationList` (interface) + `InMemoryRevocationList` | `isRevoked(userId)`, `isCurrent()`; the in-memory list is fed by events and snapshots and is current while the last snapshot is younger than `ims.revocation.max-staleness` (90 s) |
+| `security.AccessTokenVerifier` | the one token check used by `JwtAuthenticationFilter` and `JwtGatewayFilter`: parse with `JwtService`, then 503 if the list is not current, 401 "Token has been revoked" if the user is revoked |
+| `security.RevocationStateUnavailableException` | answered with 503 `ApiError` (fail closed) |
+| `security.RevocationProperties` (record) | `ims.revocation.enabled` (default true; false only in broker-less test profiles), `ims.revocation.max-staleness` |
+| `messaging.RevocationEventListener` | listens on the instance's own exclusive auto-delete queue `ims.revocation.<app>.<random>`; requests a snapshot when its consumer starts |
+| `config.ImsRevocationAutoConfiguration` | declares the list, queue, bindings and listener when a `RabbitTemplate` is present (servlet services and the gateway) |
+
 Auto-configuration: expose via `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` so services just add the dependency.
 
 ## 6. Security design
@@ -169,6 +183,7 @@ Auto-configuration: expose via `META-INF/spring/org.springframework.boot.autocon
 - Passwords: `BCryptPasswordEncoder`.
 - Internal endpoints (`/internal/**`) are only called service-to-service with the forwarded admin JWT; they still require `ADMIN`.
 - CORS: gateway allows `http://localhost:5173`.
+- **Revocation** (Phase 8R, ADR-P6): disabling an account publishes `AccountDisabledEvent`; auth-service also publishes a `RevokedAccountsSnapshot` every 30 s. The gateway and every service reject a disabled user's existing token with 401 "Token has been revoked" at once, at most 30 s later if an event is lost, and answer 503 to every authenticated request when no snapshot is younger than 90 s (fail closed).
 - Note for presentation: in AWS this maps to Amazon Cognito + RS256 + JWKS (CWK1 Table 17).
 
 ## 7. Service specifications
@@ -195,6 +210,8 @@ Routes (no path rewriting; services expose `/api/...` themselves):
 
 Also: global JWT validation filter (`JwtGatewayFilter` implements `GlobalFilter, Ordered`), request logging filter with a generated `X-Correlation-Id` header passed downstream, CORS config, max request size 50 MB for image upload.
 
+The gateway uses RabbitMQ only for the revocation list (Phase 8R, ADR-P6) and starts after the broker is healthy.
+
 Implemented as: `filter.JwtGatewayFilter`, `filter.RequestLoggingFilter` (correlation ID + one access-log line, path only, never the query string), `error.GatewayErrorHandler` (`ErrorWebExceptionHandler`: no route 404, service not registered 503, unreachable 502, timeout 504) and `error.ApiErrorWriter` (writes `ApiError` on the reactive response). Route properties use the prefix `spring.cloud.gateway.server.webflux.*`.
 
 ### 7.3 auth-service (8081, db `auth_db`)
@@ -217,6 +234,7 @@ As implemented (Phase 2):
 - Login: unknown user and wrong password give the same 401 message (no username probing); a disabled account gives 401 "Account is disabled" only after the correct password. Each attempt publishes `AuditEvent(LOGIN)` with outcome `SUCCESS`, `FAILURE` or `DENIED`; the typed username is never recorded or logged.
 - `POST /internal/users` validates username (3 to 50 of `[A-Za-z0-9._-]`), password (8 to 72 chars) and role; 409 for a taken username or a person who already has a login. `PUT /internal/users/person/{personId}/disable` returns 204 (idempotent) or 404. Both publish `AuditEvent` (CREATE / UPDATE) after commit.
 - `/internal/**` is not routed by the gateway (404 there); it is reached service-to-service only.
+- Phase 8R (R02, ADR-P6): `disableByPersonId` publishes `AccountDisabledEvent` after commit through `messaging.AccountEventPublisher` (interface) / `RabbitAccountEventPublisher`. `AuthService.publishRevocationSnapshot()` reads `UserAccountRepository.findDisabledUserIds()` and publishes the snapshot; `messaging.RevocationSnapshotTrigger` calls it every `ims.revocation.snapshot-interval` (30 s) and on each `RevocationSnapshotRequest` (queue declared in `config.RevocationMessagingConfig`). A broker failure never undoes the disable.
 
 ### 7.4 patient-service (8082, db `patient_db`)
 
@@ -445,6 +463,8 @@ As implemented (Phase 3, Boot 4.1 / Cloud 2025.1): each service registers its cl
 
 As implemented (Phase 5): `ims-common` provides `ImsQueues.consumerQueue(queue, dlq, routingKeys...)`, which declares the durable queue with `x-dead-letter-exchange = ims.dlx` and `x-dead-letter-routing-key = <dlq>`, the DLQ bound to `ims.dlx`, and the bindings to `ims.events`; each consumer exposes the result as a `Declarables` bean (`workflow.events.q` / `workflow.events.dlq`, `billing.tasks.q` / `billing.tasks.dlq`; `audit.q` / `audit.dlq` in Phase 6). Queue names are constants in `EventRouting`. `AfterCommit.run(action)` registers a `TransactionSynchronization` (runs at once when no transaction is active). Consumers set `spring.rabbitmq.listener.simple.retry` (enabled, 3 attempts, 1 s initial interval, multiplier 2) and `default-requeue-rejected: false`, so a message that still fails goes to its DLQ instead of looping.
 
+Revocation (Phase 8R, ADR-P6): routing keys `account.disabled`, `account.revocations` and `account.revocations.request` on `ims.events`. These are not work items, so they do not use durable queues or DLQs: each consuming instance (gateway and services) has its own exclusive, auto-delete queue, so every instance sees every message, and the 30 s snapshot replaces anything missed. auth-service answers requests from its own anonymous queue.
+
 ## 10. Data
 
 `infra/postgres/init.sql`:
@@ -583,3 +603,4 @@ As implemented (Phase 8): the gateway sets `X-Correlation-Id` (or keeps the call
 - ADR-P3 Single Postgres container with 8 databases vs one per service.
 - ADR-P4 Events published after commit vs transactional outbox.
 - ADR-P5 Local file storage default, S3 adapter via profile.
+- ADR-P6 Revoking issued tokens when an account is disabled: events plus snapshot over RabbitMQ, fail closed (Phase 8R).

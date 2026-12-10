@@ -110,7 +110,7 @@ Technical remediation of Phases 0 to 8 after the 10 December 2026 review. It doe
 
 - [x] **R00** Baseline and scope: revision, environment, versions, fresh test/coverage/start-up baseline, open questions. Evidence: `docs/remediation/R00-baseline.md`.
 - [x] **R01** Measure and improve clean start-up (target 300 s cold build-to-ready; warm restart reported separately). Result: cold median 253 s (was 316 s), warm 124 s (was 134 s); first-ever start with downloads not measured. Evidence: `docs/remediation/R01-startup.md`.
-- [ ] **R02** Account disabling and revocation of already-issued tokens.
+- [x] **R02** Account disabling and revocation of already-issued tokens. Result: old tokens refused at once at the gateway and every service (14 of 14 checks, was 8 failures); worst case 90 s if events and snapshots both stop, then 503 (fail closed). Evidence: `docs/remediation/R02-revocation.md`, `docs/adr/ADR-P6-token-revocation.md`.
 - [ ] **R03** Event delivery reliability and billing consistency (ADR-P4).
 - [ ] **R04** Local deployment defaults (ports, secrets, CORS) and production boundary.
 - [ ] **R05** Role/ownership matrix and audit coverage, including negative paths.

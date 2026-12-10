@@ -22,4 +22,5 @@ Every service validates the JWT itself (defence in depth, CWK1 ADR-05). In produ
 - Simple to run: one secret in `.env`, no key server.
 - Any service holding the secret could mint tokens. Acceptable for a local prototype; in production only the identity provider holds the private key and services verify with the public key (RS256 + JWKS, CWK1 Table 17).
 - Rotation means restarting every container with a new secret, which invalidates all tokens. With JWKS, keys rotate without restarts.
+- A token stays cryptographically valid until it expires, even after the account is disabled. Since Phase 8R this is handled by revocation events and a snapshot checked by the gateway and every service (ADR-P6).
 - Moving to RS256 changes only `JwtService` (key type) and `TokenIssuer`; filters, roles and claims stay the same.
