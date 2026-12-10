@@ -515,6 +515,8 @@ Menu:
 ```
 Run: `java -jar cli-client/target/cli-client.jar --api http://localhost:8080`.
 
+As implemented (Phase 8): no Spring in the CLI; `java.net.http.HttpClient` plus Jackson 3 (`tools.jackson.databind`), packed into one jar by `maven-shade-plugin` (`target/cli-client.jar`). The gateway address comes from `--api`, else the `IMS_API_URL` environment variable, else `http://localhost:8080`. `CliCommand` is the interface from this section plus a default `requiresLogin()` (false only for Login); the commands share an abstract `AbstractCommand`, and the menu picks one with a `switch` on the choice. Each command's prompts are in `ConsoleInput` (they ask again for bad numbers and dates). `ApiClient` keeps the login response in memory only, sends a new `X-Correlation-Id` (`cli-<uuid>`) on every request so CLI calls can be found in the service logs, forgets the session on any 401, and turns `ApiError` bodies into `ApiException`; the menu prints a short message chosen by HTTP status (field errors on 400, the correlation ID on 5xx). Passwords are read without echo when a terminal is attached (`PasswordReader`). A patient login gets their own ID as the default for "View patient history"; any other ID is refused by the server (403, audited). Leading byte order marks are dropped from input, because Windows PowerShell adds one to piped text.
+
 ## 14. docker-compose.yml requirements
 
 - Services: `postgres` (mount init.sql, healthcheck `pg_isready`), `rabbitmq` (management image, ports 5672, 15672, healthcheck), `discovery-server`, `api-gateway`, eight business services, `web-client`. Optional `minio` under compose profile `s3`.

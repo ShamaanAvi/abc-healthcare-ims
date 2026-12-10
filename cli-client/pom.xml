@@ -6,10 +6,11 @@
    File       : pom.xml
    Author     : Shaamil
    Created    : 2026-12-09
-   Purpose    : Module POM (Phase 0 skeleton). Java console client using the same REST API as the web client.
-                Dependencies and build plugins are added when the module is
-                implemented (see IMPLEMENTATION_PLAN.md).
-   Design ref : CWK1 Fig. 2, TRD 13
+   Purpose    : Module POM for the Java console client. Plain Java 21 (no
+                Spring): java.net.http.HttpClient plus Jackson 3 for JSON.
+                maven-shade-plugin builds one runnable fat jar,
+                target/cli-client.jar.
+   Design ref : CWK1 Fig. 2 (second client of the same API), TRD 13
    Traces to  : FR14
   ============================================================================
 -->
@@ -29,4 +30,75 @@
 
     <name>cli-client</name>
     <description>Java console client using the same REST API as the web client.</description>
+
+    <properties>
+        <cli.main-class>uk.ac.kingston.ims.cli.ImsCliApplication</cli.main-class>
+    </properties>
+
+    <dependencies>
+        <!-- JSON (Jackson 3, version managed by the Spring Boot parent BOM; java.time support is built in) -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!-- java -jar cli-client/target/cli-client.jar (TRD 13) -->
+        <finalName>cli-client</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <transformers combine.self="override">
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>${cli.main-class}</mainClass>
+                                </transformer>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ApacheLicenseResourceTransformer"/>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ApacheNoticeResourceTransformer"/>
+                            </transformers>
+                            <filters combine.self="override">
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>module-info.class</exclude>
+                                        <exclude>META-INF/versions/*/module-info.class</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
