@@ -93,6 +93,7 @@ ims/
 ├── billing-service/
 ├── audit-service/
 ├── cli-client/
+├── desktop-client/                 # JavaFX desktop client (Phase 8R R06, TRD 13a)
 ├── web-client/                     # Vite React app (own Dockerfile, nginx)
 └── http/ims-api.http               # runnable request collection (IntelliJ/VS Code REST Client)
 ```
@@ -566,7 +567,28 @@ Run: `java -jar cli-client/target/cli-client.jar --api http://localhost:8080`.
 
 As implemented (Phase 8): no Spring in the CLI; `java.net.http.HttpClient` plus Jackson 3 (`tools.jackson.databind`), packed into one jar by `maven-shade-plugin` (`target/cli-client.jar`). The gateway address comes from `--api`, else the `IMS_API_URL` environment variable, else `http://localhost:8080`. `CliCommand` is the interface from this section plus a default `requiresLogin()` (false only for Login); the commands share an abstract `AbstractCommand`, and the menu picks one with a `switch` on the choice. Each command's prompts are in `ConsoleInput` (they ask again for bad numbers and dates). `ApiClient` keeps the login response in memory only, sends a new `X-Correlation-Id` (`cli-<uuid>`) on every request so CLI calls can be found in the service logs, forgets the session on any 401, and turns `ApiError` bodies into `ApiException`; the menu prints a short message chosen by HTTP status (field errors on 400, the correlation ID on 5xx). Passwords are read without echo when a terminal is attached (`PasswordReader`). A patient login gets their own ID as the default for "View patient history"; any other ID is refused by the server (403, audited). Leading byte order marks are dropped from input, because Windows PowerShell adds one to piped text.
 
-As implemented (Phase 8R, R06; evidence in `docs/remediation/R06-clients.md`): `scripts/client-consistency-check.sh` runs the CLI on the compose network against the same gateway the browser uses. It checks that the CLI shows the same active-patient count, total cost and patient history (rows, total, order) as the API the web client calls. It also checks that a patient gets the same refusals in both clients, that the CLI ends a revoked session (401 "Token has been revoked") and that it explains an unreachable gateway. The web bundle and its CSP name only the gateway. Since R04 the gateway is published on 127.0.0.1 only, so a CLI on another machine needs `IMS_BIND_ADDRESS`. No second graphical client has been added; that depends on the module leader's reading of the brief (R06 open item).
+As implemented (Phase 8R, R06; evidence in `docs/remediation/R06-clients.md`): `scripts/client-consistency-check.sh` runs the CLI on the compose network against the same gateway the browser uses. It checks that the CLI shows the same active-patient count, total cost and patient history (rows, total, order) as the API the web client calls. It also checks that a patient gets the same refusals in both clients, that the CLI ends a revoked session (401 "Token has been revoked") and that it explains an unreachable gateway. The web bundle and its CSP name only the gateway. Since R04 the gateway is published on 127.0.0.1 only, so a CLI on another machine needs `IMS_BIND_ADDRESS`. A second graphical client, the JavaFX `desktop-client`, was then added (Section 13a). The module leader's reading of the brief is still to be recorded (R06 open item).
+
+## 13a. desktop-client (JavaFX, added in Phase 8R R06)
+
+A second graphical client, added after the R06 review (option B in `docs/remediation/R06-clients.md`). It reuses the API and roles and has no backend of its own.
+
+- Stack: Java 21, JavaFX 21 LTS (21.0.13; JavaFX 24+ needs a newer JDK), `java.net.http.HttpClient`, Jackson 3. No Spring. `maven-shade-plugin` builds `desktop-client/target/desktop-client.jar` with the JavaFX native libraries for Windows and Linux plus the build machine's own.
+- Run: `java -jar desktop-client/target/desktop-client.jar [--api http://localhost:8080]`. The address comes from `--api`, else `IMS_API_URL`, else `http://localhost:8080`, as in the CLI.
+- Screens:
+  - **Login** (`LoginView`).
+  - **Patient search** (`PatientSearchView`) for ADMIN, DOCTOR and RADIOLOGIST: search by name or ID, a table of matches, and "Open history" (or a double-click) on the selected patient. The admin also sees "Active patients" and "Total cost" (FR11).
+  - **History** (`HistoryView`): header, date-ordered table with charges, total cost, newest or oldest first, and a warning when the history is partial. A patient goes straight to their own history; the server refuses any other with 403.
+- Classes:
+  - `ImsGateway` (interface) with `HttpImsGateway`: bearer token in memory, `X-Correlation-Id: desktop-<uuid>`, session dropped on any 401, `ApiError` bodies turned into `GatewayException`.
+  - `View` (abstract), with subclasses `LoginView`, `PatientSearchView` and `HistoryView`.
+  - `MainWindow`: chooses the first screen with a `switch` on `UserRole`. It runs every call off the JavaFX thread (`CallRunner`, `BackgroundCallRunner`). A 401 returns to login with "Your session has ended (...)"; 403, 404, 503 and an unreachable gateway are shown as sentences.
+- Tests:
+  - `HttpImsGatewayTest` (stub HTTP server) and `DesktopLauncherTest`.
+  - `DesktopUiTest`: headless TestFX + Monocle against a fake gateway.
+  - `DesktopLiveTest`: the real stack, with `-Dims.live.api`; it saves screenshots.
+  - `scripts/desktop-client-test.sh` runs them in a Java 21 container. JavaFX needs Pango, FreeType and Fontconfig to draw text; without them the UI test classes are skipped with that reason, not failed.
+- The ten service Dockerfiles build with `-pl '!cli-client,!desktop-client'`, and `.dockerignore` leaves out `desktop-client/src`, so the service images do not change.
 
 ## 14. docker-compose.yml requirements
 

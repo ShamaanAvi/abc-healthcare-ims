@@ -4,7 +4,7 @@ Instructions for Claude Code working in this repository. Read this file fully be
 
 ## Project in one paragraph
 
-University coursework (Kingston University, CI7250 CWK2, worth 50% of the module, due 15 January 2027). We are building a working prototype of the ABC Healthcare Image Management System using a **service-oriented microservices architecture** designed in CWK1. Java 21 + Spring Boot 4 + Spring Cloud 2025.1 backend (8 business services + gateway + Eureka + shared `ims-common`), React + TypeScript web client, Java CLI client, PostgreSQL, RabbitMQ, Docker Compose. The marker grades OO fundamentals, service/component/interface use, completeness, and traceability from the CWK1 design to code.
+University coursework (Kingston University, CI7250 CWK2, worth 50% of the module, due 15 January 2027). We are building a working prototype of the ABC Healthcare Image Management System using a **service-oriented microservices architecture** designed in CWK1. Java 21 + Spring Boot 4 + Spring Cloud 2025.1 backend (8 business services + gateway + Eureka + shared `ims-common`), React + TypeScript web client, Java CLI client, JavaFX desktop client (Phase 8R R06), PostgreSQL, RabbitMQ, Docker Compose. The marker grades OO fundamentals, service/component/interface use, completeness, and traceability from the CWK1 design to code.
 
 ## Golden rules
 
@@ -81,6 +81,11 @@ cd web-client && npm ci && npm run dev       # http://localhost:5173
 # CLI
 ./mvnw -pl cli-client -am package -DskipTests
 java -jar cli-client/target/cli-client.jar --api http://localhost:8080
+
+# JavaFX desktop client (Phase 8R R06)
+./mvnw -pl desktop-client -am package -DskipTests
+java -jar desktop-client/target/desktop-client.jar --api http://localhost:8080
+./scripts/desktop-client-test.sh            # its tests, headless, in a container (LIVE=1: also against the stack)
 
 # smoke test end to end (expects £252.00 for the CT flow)
 ./scripts/smoke-test.sh

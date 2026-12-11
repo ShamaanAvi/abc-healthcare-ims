@@ -4,7 +4,7 @@
 |---|---|
 | Work package | R06 (gate 8R.4, conditional), see `Remediation.md` |
 | Date | 2026-12-11 |
-| Status | Verification done: both existing clients use the same gateway, data and authorisation (`scripts/client-consistency-check.sh` 19/19). Interpretation of "different graphical user interfaces" is still **open**: it needs the module leader. No second graphical client was added |
+| Status | Done. Both original clients verified (`scripts/client-consistency-check.sh` 19/19). On 2026-12-11 Shaamil chose option B: a JavaFX desktop client was added and verified (24/24 tests, including 2 against the running stack). The module leader's reading of "different graphical user interfaces" is still to be recorded (section 5) |
 | Check script | `scripts/client-consistency-check.sh` |
 
 ## 1. The question
@@ -50,7 +50,7 @@ Run from the CLI container on the compose network (no JDK on the test machine). 
 
 ## 3. Options if a second graphical client is required
 
-Only to be started after the module leader's answer. None has been built.
+Written before a decision was made. Shaamil chose option B on 2026-12-11 (section 4).
 
 | Option | Scope | Notes |
 |---|---|---|
@@ -58,10 +58,39 @@ Only to be started after the module leader's answer. None has been built.
 | B. Small JavaFX desktop client | Login, patient search and detail, history with total (patient: own history only) | Reuses the existing API and roles; no new backend; keeps the CLI. Adds a JavaFX dependency and its own build/run instructions |
 | C. Second web front end (e.g. a separate patient portal) | Patient login and own history | Shares the stack's technology, so it shows less client diversity than B |
 
-## 4. Open item (for Shaamil)
+## 4. Option B: JavaFX desktop client (added 2026-12-11)
 
-Decision on the interpretation of "different graphical user interfaces" (module leader's answer, date, and the option chosen):
+Decision: Shaamil chose option B on 2026-12-11. This is the project's decision, not a statement of the module leader's view.
 
-> **[PLACEHOLDER: Shaamil to record the module leader's answer and the chosen option here.]**
+What was built (`desktop-client`, TRD 13a):
 
-Until this is filled in, R06 stays an open item in `IMPLEMENTATION_PLAN.md` and in the R08 regression matrix (FR14).
+- A JavaFX 21 window with three screens. Login. Patient search for ADMIN, DOCTOR and RADIOLOGIST, where the admin also sees "Active patients" and "Total cost". Patient history with charges, total, sort order and the partial warning; a patient goes straight to their own.
+- It calls only the gateway, with the same endpoints and tokens as the web client and the CLI. No backend code changed.
+- OO structure: `ImsGateway` interface with `HttpImsGateway`; abstract `View` with three subclasses; `switch` on `UserRole` for the first screen; `CallRunner` interface with `BackgroundCallRunner`.
+
+Verification (2026-12-11):
+
+| Check | Result |
+|---|---|
+| `HttpImsGatewayTest` (stub server): bearer token, `desktop-` correlation IDs, query and order parameters, admin totals, 401 ends the session, failed login does not, 403 and non-JSON errors, expired session not sent, unreachable gateway | 7/7 |
+| `DesktopLauncherTest`: `--api`, `IMS_API_URL`, default, help, refusals | 4/4 |
+| `DesktopUiTest` (headless TestFX + Monocle, fake gateway): each role's first screen, admin totals, search and open history, back, newest first, partial warning, wrong password, empty fields, 401 back to login with "Your session has ended (Token has been revoked)", 403 access denied, unreachable gateway, log out | 11/11 |
+| `DesktopLiveTest` against the running gateway (`LIVE=1 scripts/desktop-client-test.sh`): admin totals equal the API (23 patients, £4604.00); search 100000 and open history, total £320.00; `paul.patient` sees only their own history, 6 entries, £320.00, no draft report | 2/2 |
+| `java -jar desktop-client.jar --help` / `--bogus` | usage, exit 2 for an unknown option |
+| Root `./mvnw -DskipTests package` and `docker compose build auth-service` | pass; service images unchanged (`-pl '!cli-client,!desktop-client'`) |
+
+The live test saved three screenshots under `desktop-client/target/screenshots/` (admin search, admin history, patient history). These are build output, not submission screenshots (Phase 9).
+
+Limits:
+
+- The jar holds the JavaFX native libraries for Windows and Linux, plus those of the machine that built it. On a Mac, build it there.
+- Running it needs a Java 21 runtime. The test machine has no local JDK, so the window was exercised headless (Monocle), not on a physical display.
+- In a slim Linux container without Pango, FreeType and Fontconfig, JavaFX cannot draw text. The UI test classes then skip with that reason; `scripts/desktop-client-test.sh` installs the libraries and runs them.
+
+## 5. Open item (for Shaamil)
+
+The project has chosen option B (section 4). Still to record: the module leader's reading of "different graphical user interfaces", with the date:
+
+> **[PLACEHOLDER: Shaamil to record the module leader's answer here.]**
+
+Until this is filled in, the interpretation stays an open item in `IMPLEMENTATION_PLAN.md` and in the R08 regression matrix (FR14). The verification above stands either way.
