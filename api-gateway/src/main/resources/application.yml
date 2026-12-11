@@ -6,7 +6,8 @@
 #  Created    : 2026-12-09
 #  Purpose    : Gateway routes (no path rewriting; services expose /api/...
 #               themselves), 50 MB request limit for image upload, CORS for
-#               the web client, Eureka registration and JWT secret.
+#               the web client, Eureka registration and JWT secret. The
+#               route list endpoint is only exposed on request (R04).
 #  Design ref : TRD 7.2 (route table), TRD 6 (CORS), CWK1 Fig. 2
 #  Traces to  : FR4, FR5, FR14, S-3
 # ============================================================================
@@ -82,7 +83,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,gateway
+        # The route list (/actuator/gateway/routes) is unauthenticated, so it is
+        # opt-in: docker-compose.dev.yml sets health,info,gateway (R04).
+        include: ${GATEWAY_ACTUATOR_ENDPOINTS:health,info}
   endpoint:
     gateway:
-      access: read-only                    # GET /actuator/gateway/routes (TRD 16)
+      access: read-only                    # GET /actuator/gateway/routes when exposed (TRD 16)

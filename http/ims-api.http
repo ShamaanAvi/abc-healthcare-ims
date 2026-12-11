@@ -12,6 +12,7 @@
 # ============================================================================
 
 @gateway = http://localhost:8080
+# Eureka is only published with docker-compose.dev.yml (Phase 8R R04)
 @eureka = http://localhost:8761
 
 ### ---------------------------------------------------------------------------
@@ -82,7 +83,7 @@ Content-Type: application/json
 POST {{gateway}}/internal/users
 Authorization: Bearer {{adminToken}}
 
-### ---- Internal (service-to-service) endpoints, called directly on :8081 in dev ----
+### ---- Internal (service-to-service) endpoints, called directly on :8081 (needs docker-compose.dev.yml; not routed by the gateway, R04) ----
 @auth = http://localhost:8081
 
 ### FR1/FR3: create a login (ADMIN) -> 201; repeat -> 409

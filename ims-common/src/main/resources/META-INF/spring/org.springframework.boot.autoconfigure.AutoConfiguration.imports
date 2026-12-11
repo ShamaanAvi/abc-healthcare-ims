@@ -6,12 +6,14 @@
 #  Created    : 2026-12-09
 #  Purpose    : Registers the ims-common auto-configurations, so a service
 #               only needs the Maven dependency to get JWT security, the error
-#               model, the shared exchange, the transactional outbox and the
-#               audit publisher. Each one is gated by @ConditionalOnClass /
-#               @ConditionalOnBean / @ConditionalOnWebApplication.
-#  Design ref : TRD Section 5 (auto-configuration), ADR-P4, ADR-P6
+#               model, the shared exchange, the transactional outbox, the audit
+#               publisher and the demo-defaults start-up check. Most are gated
+#               by @ConditionalOnClass / @ConditionalOnBean /
+#               @ConditionalOnWebApplication.
+#  Design ref : TRD Section 5 (auto-configuration), ADR-P4, ADR-P6, R04
 #  Traces to  : S-4
 # ============================================================================
+uk.ac.kingston.ims.common.config.ImsDeploymentAutoConfiguration
 uk.ac.kingston.ims.common.config.ImsJwtAutoConfiguration
 uk.ac.kingston.ims.common.config.ImsWebAutoConfiguration
 uk.ac.kingston.ims.common.config.ImsRevocationAutoConfiguration

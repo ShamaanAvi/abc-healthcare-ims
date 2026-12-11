@@ -26,8 +26,7 @@ param(
     [Parameter(Mandatory = $true)][ValidateSet('cold', 'warm')][string]$Mode,
     [switch]$Smoke,
     [int]$TimeoutSeconds = 900,
-    [string]$Api = 'http://localhost:8080',
-    [string]$Eureka = 'http://localhost:8761'
+    [string]$Api = 'http://localhost:8080'
 )
 
 # Not 'Stop': Windows PowerShell 5.1 turns docker's progress output on stderr
@@ -59,7 +58,10 @@ function Test-GatewayReady {
 
 function Get-RegisteredApps {
     try {
-        $registry = Invoke-RestMethod -Uri "$Eureka/eureka/apps" -Headers @{ Accept = 'application/json' } -TimeoutSec 5
+        # Eureka is not published to the host (R04): ask it from inside its container.
+        $json = docker exec ims-discovery-server curl -fsS -m 5 -H 'Accept: application/json' http://localhost:8761/eureka/apps 2>$null
+        if ($LASTEXITCODE -ne 0 -or -not $json) { return @() }
+        $registry = ($json -join "") | ConvertFrom-Json
         return @($registry.applications.application |
             Where-Object { @($_.instance | Where-Object { $_.status -eq 'UP' }).Count -gt 0 } |
             ForEach-Object { $_.name })

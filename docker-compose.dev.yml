@@ -1,0 +1,56 @@
+# ============================================================================
+#  Project    : ABC Healthcare IMS - CI7250 CWK2 Practical Project
+#  Module     : repository root
+#  File       : docker-compose.dev.yml
+#  Author     : Shaamil
+#  Created    : 2026-12-11
+#  Purpose    : Optional development override that publishes the diagnostic
+#               ports (each service's Swagger UI, Eureka, RabbitMQ AMQP and
+#               management UI, MinIO) and the gateway route list. Every port
+#               is bound to 127.0.0.1, so only this machine can reach them.
+#               Not used by default; the gateway stays the only API entry.
+#  Design ref : TRD Section 14 and 16, Remediation R04
+#  Traces to  : NFR7, S-3
+# ============================================================================
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+# or put COMPOSE_FILE=docker-compose.yml;docker-compose.dev.yml in .env
+# (separator ";" on Windows, ":" elsewhere) so plain "docker compose" uses it.
+# Needed by: scripts/event-delivery-check.sh (RabbitMQ management API) and the
+# direct-to-service checks in scripts/revocation-check.sh.
+
+services:
+  api-gateway:
+    environment:
+      GATEWAY_ACTUATOR_ENDPOINTS: health,info,gateway   # GET /actuator/gateway/routes
+
+  discovery-server:
+    ports:
+      - "127.0.0.1:8761:8761"           # Eureka dashboard
+
+  rabbitmq:
+    ports:
+      - "127.0.0.1:5672:5672"           # AMQP (a service run from the IDE)
+      - "127.0.0.1:15672:15672"         # management UI and API
+
+  auth-service:
+    ports: ["127.0.0.1:8081:8081"]      # Swagger UI at /swagger-ui.html
+  patient-service:
+    ports: ["127.0.0.1:8082:8082"]
+  staff-service:
+    ports: ["127.0.0.1:8083:8083"]
+  imaging-service:
+    ports: ["127.0.0.1:8084:8084"]
+  workflow-service:
+    ports: ["127.0.0.1:8085:8085"]
+  diagnosis-service:
+    ports: ["127.0.0.1:8086:8086"]
+  billing-service:
+    ports: ["127.0.0.1:8087:8087"]
+  audit-service:
+    ports: ["127.0.0.1:8088:8088"]
+
+  minio:                                # only with --profile s3
+    ports:
+      - "127.0.0.1:9000:9000"           # S3 API
+      - "127.0.0.1:9001:9001"           # MinIO console

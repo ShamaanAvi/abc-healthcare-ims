@@ -28,6 +28,6 @@ data
 # Not needed to build a service image (tests are skipped there); leaving them
 # out stops a change to the compose file, the CLI or a test from rebuilding
 # every image. Module pom.xml files stay: the Maven reactor reads them all.
-docker-compose.yml
+docker-compose*.yml
 cli-client/src
 **/src/test

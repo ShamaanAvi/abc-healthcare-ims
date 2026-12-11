@@ -17,7 +17,10 @@
 #  Traces to  : FR7, FR10, FR15, NFR3
 # ============================================================================
 #
-# Usage (repository root, stack running, .env present):
+# Usage (repository root, stack running, .env present). The duplicate scenario
+# needs the RabbitMQ management API, which only docker-compose.dev.yml
+# publishes: set COMPOSE_FILE=docker-compose.yml;docker-compose.dev.yml in .env
+# so the compose commands below keep the same files (R04).
 #   ./scripts/event-delivery-check.sh
 #   SCENARIOS="consumer duplicate" ./scripts/event-delivery-check.sh
 #   RESTART_PRODUCERS=0 ./scripts/event-delivery-check.sh   # broker outage only
@@ -43,8 +46,8 @@ if [ -f .env ]; then
   RABBIT_USER="${RABBIT_USER:-$(grep -E '^RABBITMQ_DEFAULT_USER=' .env | cut -d= -f2-)}"
   RABBIT_PASS="${RABBIT_PASS:-$(grep -E '^RABBITMQ_DEFAULT_PASS=' .env | cut -d= -f2-)}"
 fi
-RABBIT_USER="${RABBIT_USER:-guest}"
-RABBIT_PASS="${RABBIT_PASS:-guest}"
+RABBIT_USER="${RABBIT_USER:-ims}"
+RABBIT_PASS="${RABBIT_PASS:-}"
 
 FAILURES=0
 RESPONSE_BODY=""
@@ -223,6 +226,9 @@ for scenario in $SCENARIOS; do
       expect_tasks_and_bill "$PATIENT_ID" "after billing restart"
       ;;
     duplicate)
+      # The management API is a diagnostic port: docker-compose.dev.yml (R04).
+      curl -fs -o /dev/null -m 5 -u "$RABBIT_USER:$RABBIT_PASS" "$RABBIT_API/overview" \
+        || abort "RabbitMQ management API not reachable at $RABBIT_API; start the stack with docker-compose.dev.yml (COMPOSE_FILE in .env)"
       step "Replay: the same task announced again must not charge twice"
       PATIENT_ID=$(create_patient "d$(date +%s)")
       run_ct_flow "$PATIENT_ID" >/dev/null || fail "flow refused"

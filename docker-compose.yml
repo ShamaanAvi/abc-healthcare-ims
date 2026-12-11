@@ -8,12 +8,16 @@
 #               databases), RabbitMQ, the Eureka registry, the API gateway and
 #               the business services, image storage (volume, or MinIO with
 #               profile s3) and the web client (nginx, port 5173). The
-#               CLI client runs outside Docker.
+#               CLI client runs outside Docker. Only the gateway (8080) and
+#               the web client (5173) are published, on 127.0.0.1 by
+#               default; diagnostic ports are in docker-compose.dev.yml.
 #  Design ref : CWK1 Fig. 2 and AWS deployment view, TRD Section 14,
 #               ADR-P3, ADR-P5
-#  Traces to  : NFR9, S-2, S-3
+#  Traces to  : NFR1, NFR9, S-2, S-3
 # ============================================================================
 # Usage:  cp .env.example .env  &&  docker compose up --build
+# With diagnostic ports (service Swagger UIs, Eureka, RabbitMQ UI), loopback only:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 name: ims
 
@@ -32,13 +36,13 @@ x-java-mem-limit: &java-mem-limit ${IMS_JAVA_MEM_LIMIT:-512m}
 # Environment shared by every Spring business service (merged with <<: *spring-service-env)
 x-spring-service-env: &spring-service-env
   DB_HOST: postgres
-  DB_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
-  DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
   RABBIT_HOST: rabbitmq
   RABBIT_USER: ${RABBITMQ_DEFAULT_USER:?set RABBITMQ_DEFAULT_USER in .env}
   RABBIT_PASSWORD: ${RABBITMQ_DEFAULT_PASS:?set RABBITMQ_DEFAULT_PASS in .env}
   EUREKA_URL: http://discovery-server:8761/eureka/
   JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+  IMS_ENVIRONMENT: ${IMS_ENVIRONMENT:-local}   # not "local": demo secrets and the seed are refused (R04)
+  SEED_ENABLED: ${SEED_ENABLED:-true}         # demo accounts and sample data; false outside a local demo
   JAVA_TOOL_OPTIONS: *jvm-options
 
 services:
@@ -67,6 +71,33 @@ services:
       start_interval: 1s
     restart: unless-stopped
 
+  # One-shot job (runs on every "up", then exits): one login per business
+  # service, each owning only its own database; also converts an existing
+  # volume and applies password changes from .env (R04, ADR-P3).
+  postgres-roles:
+    image: postgres:16-alpine
+    container_name: ims-postgres-roles
+    command: ["sh", "/service-roles.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-change-me-auth-db-password}
+      PATIENT_DB_PASSWORD: ${PATIENT_DB_PASSWORD:-change-me-patient-db-password}
+      STAFF_DB_PASSWORD: ${STAFF_DB_PASSWORD:-change-me-staff-db-password}
+      IMAGING_DB_PASSWORD: ${IMAGING_DB_PASSWORD:-change-me-imaging-db-password}
+      WORKFLOW_DB_PASSWORD: ${WORKFLOW_DB_PASSWORD:-change-me-workflow-db-password}
+      DIAGNOSIS_DB_PASSWORD: ${DIAGNOSIS_DB_PASSWORD:-change-me-diagnosis-db-password}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:-change-me-billing-db-password}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:-change-me-audit-db-password}
+    volumes:
+      - ./infra/postgres/service-roles.sh:/service-roles.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 64m
+    restart: "no"
+
   rabbitmq:
     image: rabbitmq:4-management
     container_name: ims-rabbitmq
@@ -74,9 +105,6 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?set RABBITMQ_DEFAULT_USER in .env}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?set RABBITMQ_DEFAULT_PASS in .env}
-    ports:
-      - "5672:5672"                   # AMQP
-      - "15672:15672"                 # management UI
     volumes:
       - rabbitdata:/var/lib/rabbitmq
       - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-ims.conf:ro
@@ -106,8 +134,6 @@ services:
     environment:
       EUREKA_HOSTNAME: discovery-server
       JAVA_TOOL_OPTIONS: *jvm-options
-    ports:
-      - "8761:8761"                   # Eureka dashboard
     mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
@@ -127,13 +153,14 @@ services:
     environment:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       EUREKA_URL: http://discovery-server:8761/eureka/
-      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}   # web client origin(s), comma-separated
+      IMS_ENVIRONMENT: ${IMS_ENVIRONMENT:-local}
       RABBIT_HOST: rabbitmq             # revocation events (ADR-P6)
       RABBIT_USER: ${RABBITMQ_DEFAULT_USER:?set RABBITMQ_DEFAULT_USER in .env}
       RABBIT_PASSWORD: ${RABBITMQ_DEFAULT_PASS:?set RABBITMQ_DEFAULT_PASS in .env}
       JAVA_TOOL_OPTIONS: *jvm-options
     ports:
-      - "8080:8080"                   # single entry point for both clients
+      - "${IMS_BIND_ADDRESS:-127.0.0.1}:8080:8080"   # single entry point for both clients (loopback unless IMS_BIND_ADDRESS is set)
     depends_on:
       discovery-server:
         condition: service_healthy
@@ -159,12 +186,13 @@ services:
     container_name: ims-auth-service
     environment:
       <<: *spring-service-env
-      SEED_ENABLED: "true"
-    ports:
-      - "8081:8081"                   # dev only: Swagger UI at /swagger-ui.html
+      DB_USER: auth_svc   # own login, owns only auth_db (R04)
+      DB_PASSWORD: ${AUTH_DB_PASSWORD:-change-me-auth-db-password}
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-roles:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       discovery-server:
@@ -187,12 +215,13 @@ services:
     container_name: ims-patient-service
     environment:
       <<: *spring-service-env
-      SEED_ENABLED: "true"
-    ports:
-      - "8082:8082"                   # dev only: Swagger UI at /swagger-ui.html
+      DB_USER: patient_svc   # own login, owns only patient_db (R04)
+      DB_PASSWORD: ${PATIENT_DB_PASSWORD:-change-me-patient-db-password}
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-roles:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       discovery-server:
@@ -215,12 +244,13 @@ services:
     container_name: ims-staff-service
     environment:
       <<: *spring-service-env
-      SEED_ENABLED: "true"
-    ports:
-      - "8083:8083"                   # dev only: Swagger UI at /swagger-ui.html
+      DB_USER: staff_svc   # own login, owns only staff_db (R04)
+      DB_PASSWORD: ${STAFF_DB_PASSWORD:-change-me-staff-db-password}
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-roles:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       discovery-server:
@@ -243,7 +273,8 @@ services:
     container_name: ims-imaging-service
     environment:
       <<: *spring-service-env
-      SEED_ENABLED: "true"
+      DB_USER: imaging_svc   # own login, owns only imaging_db (R04)
+      DB_PASSWORD: ${IMAGING_DB_PASSWORD:-change-me-imaging-db-password}
       SPRING_PROFILES_ACTIVE: ${IMAGING_PROFILES:-}   # set to s3 to store images in MinIO
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: ${MINIO_ROOT_USER:-}
@@ -251,11 +282,11 @@ services:
     volumes:
       - imagedata:/data/images            # LocalImageStorage root (default profile)
       - ./seed/images:/seed/images:ro     # synthetic sample images for the seed
-    ports:
-      - "8084:8084"                   # dev only: Swagger UI at /swagger-ui.html
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-roles:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       discovery-server:
@@ -278,12 +309,13 @@ services:
     container_name: ims-workflow-service
     environment:
       <<: *spring-service-env
-      SEED_ENABLED: "true"
-    ports:
-      - "8085:8085"                   # dev only: Swagger UI at /swagger-ui.html
+      DB_USER: workflow_svc   # own login, owns only workflow_db (R04)
+      DB_PASSWORD: ${WORKFLOW_DB_PASSWORD:-change-me-workflow-db-password}
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-roles:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       discovery-server:
@@ -306,12 +338,13 @@ services:
     container_name: ims-diagnosis-service
     environment:
       <<: *spring-service-env
-      SEED_ENABLED: "true"
-    ports:
-      - "8086:8086"                   # dev only: Swagger UI at /swagger-ui.html
+      DB_USER: diagnosis_svc   # own login, owns only diagnosis_db (R04)
+      DB_PASSWORD: ${DIAGNOSIS_DB_PASSWORD:-change-me-diagnosis-db-password}
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-roles:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       discovery-server:
@@ -336,12 +369,13 @@ services:
     container_name: ims-billing-service
     environment:
       <<: *spring-service-env
-      SEED_ENABLED: "true"
-    ports:
-      - "8087:8087"                   # dev only: Swagger UI at /swagger-ui.html
+      DB_USER: billing_svc   # own login, owns only billing_db (R04)
+      DB_PASSWORD: ${BILLING_DB_PASSWORD:-change-me-billing-db-password}
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-roles:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       discovery-server:
@@ -364,11 +398,13 @@ services:
     container_name: ims-audit-service
     environment:
       <<: *spring-service-env
-    ports:
-      - "8088:8088"                   # dev only: Swagger UI at /swagger-ui.html
+      DB_USER: audit_svc   # own login, owns only audit_db (R04)
+      DB_PASSWORD: ${AUDIT_DB_PASSWORD:-change-me-audit-db-password}
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-roles:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       discovery-server:
@@ -391,7 +427,7 @@ services:
     image: ims/web-client
     container_name: ims-web-client
     ports:
-      - "5173:8080"                   # browser: http://localhost:5173 (calls the gateway on :8080)
+      - "${IMS_BIND_ADDRESS:-127.0.0.1}:5173:8080"   # browser: http://localhost:5173 (calls the gateway on :8080)
     depends_on:
       api-gateway:
         condition: service_healthy
@@ -414,9 +450,6 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ims-minio}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-minio-password}
-    ports:
-      - "9000:9000"                   # S3 API
-      - "9001:9001"                   # MinIO console
     volumes:
       - miniodata:/data
     restart: unless-stopped
