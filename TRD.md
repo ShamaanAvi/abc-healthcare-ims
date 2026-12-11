@@ -354,6 +354,11 @@ As implemented (Phase 4):
 - Storage profile and MinIO: see ADR-P5. Settings: `ims.storage.local-root` (`IMAGE_STORAGE_ROOT`), `ims.storage.s3.*` (`S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`). Multipart limits 50 MB file / 51 MB request.
 - Seeds (no events, TRD 10): `00000000-0000-4000-8000-000000000101` X-ray, OTHER, Chest, 2026-12-01T09:00Z and `00000000-0000-4000-8000-000000000102` CT, LUNG_CANCER, Chest, 2026-12-02T10:30Z, both for patient 100000, uploaded by Raj (500001), files copied from `/seed/images`. Later seeds (reports, tasks, charges) must reuse these IDs.
 
+As verified (Phase 8R R07, `docs/remediation/R07-storage-cloud.md`):
+- `scripts/storage-check.sh` checks the active profile end to end: local 29/29, S3 profile on MinIO 30/30 (SHA-256 of the stored object and of every authorised download, key format, refusals, file removed when the metadata insert fails).
+- Every S3 store failure, including an SDK retry that cannot re-read the upload stream, is an `ImageStorageException` (500 "Image could not be stored"). With the S3 profile, start-up fails fast while the store is unreachable and recovers on restart.
+- `ims.storage.s3.path-style` (`S3_PATH_STYLE`, default `true` for MinIO; `false` for AWS S3). Switching profiles does not migrate files; migration requirements are in the R07 evidence. The AWS diagrams (`docs/architecture/aws.mmd`, `migration.mmd`) are the CWK1 target, not the running system: the prototype is cloud-ready and verified locally, not deployed.
+
 ### 7.7 workflow-service (8085, db `workflow_db`)
 
 Domain: `WorkflowTask` (`id Long identity`, `patientId`, `imageId UUID nullable`, `reportId Long nullable`, `taskType TaskType`, `modality String nullable`, `performedBy Long`, `timestamp Instant`, `notes String`, `sourceEventId UUID unique` for idempotency). Enum `TaskType {IMAGE_UPLOAD, IMAGE_REVIEW, REPORT_CONFIRMATION, CONSULTATION}`.

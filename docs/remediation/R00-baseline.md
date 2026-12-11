@@ -113,5 +113,5 @@ The `Remediation.md` findings are taken as **unverified** until their package re
 1. **CWK1 report.** Not in the repository. To compare CWK1 against the code (R00 item 3, R10), please add the report (or its Figure 3 and Tables 11 to 13) or confirm where to read it. Until then, CWK1 traceability is recorded as pending, not as matching.
 2. **Permitted AI assistance.** `Remediation.md` (section 1 and the R10 row) asks Shaamil to confirm with the module leader what AI-assisted coding is allowed for the assessed work before more implementation is done. Only Shaamil can resolve this; it is recorded here as open.
 3. **Second graphical client (R06).** PRD 5.1 defines React + CLI as the two clients. Whether that satisfies the brief's "different graphical user interfaces" needs the lecturer's interpretation.
-4. **Cloud deployment (R07).** PRD 5.2 keeps AWS deployment out of scope. Confirm that "cloud-ready, verified locally" is acceptable.
+4. **Cloud deployment (R07).** PRD 5.2 keeps AWS deployment out of scope. Confirm that "cloud-ready, verified locally" is acceptable. R07 proceeded on that basis (`docs/remediation/R07-storage-cloud.md`); the answer is still open.
 5. **Start-up target.** The 300 s target is project-defined (PRD 12). R01 decides whether it is met under the conditions in section 6, or documents a justified revised target.
