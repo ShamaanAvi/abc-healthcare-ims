@@ -50,7 +50,7 @@ Requirement sources, and how each remediation target is classed:
 - **PRD 12 success criteria**: all Must FRs through the gateway; `docker compose up --build` on a clean machine in under 5 minutes; every CWK1 Figure 3 class exists under the same name. The 5-minute target is a **project-defined** criterion (PRD), not one from the university brief.
 - **PRD 5.1 item 4** defines the two clients as `web-client` (React) and `cli-client` (Java console). This is the current design position for R06.
 - **PRD 5.2** puts AWS deployment out of scope ("future work, designed in CWK1"). This is the current design position for R07.
-- The CWK1 report itself is **not in the repository**, so the R00 comparison against CWK1 is pending (section 8).
+- The CWK1 report was not in the repository at R00. It was read on 2026-12-12 and compared with the code in `docs/cwk1-comparison.md` (section 8, question 1).
 
 ## 5. Test baseline
 
@@ -110,7 +110,7 @@ The `Remediation.md` findings are taken as **unverified** until their package re
 
 ## 8. Open questions (need Shaamil or the module leader)
 
-1. **CWK1 report.** Not in the repository. To compare CWK1 against the code (R00 item 3, R10), please add the report (or its Figure 3 and Tables 11 to 13) or confirm where to read it. Until then, CWK1 traceability is recorded as pending, not as matching.
+1. **CWK1 report.** Resolved 2026-12-12: the report was read from a local copy (kept out of git because the repository is public) and compared with the code in `docs/cwk1-comparison.md`. Result: every Figure 3 name exists, the Table 11 tariff is identical, Table 12 role differences are listed with reasons, one interface name was corrected (`IReportAPI`) and one gap stays open (gateway rate limiting, `docs/future-work.md`).
 2. **Permitted AI assistance.** `Remediation.md` (section 1 and the R10 row) asks Shaamil to confirm with the module leader what AI-assisted coding is allowed for the assessed work before more implementation is done. Only Shaamil can resolve this; it is recorded here as open.
 3. **Second graphical client (R06).** PRD 5.1 defines React + CLI as the two clients. Whether that satisfies the brief's "different graphical user interfaces" needs the lecturer's interpretation. Resolved 2026-12-11 as a position, not an approval: a JavaFX desktop client was added, so web and desktop are two graphical clients (`docs/remediation/R06-clients.md` section 5).
 4. **Cloud deployment (R07).** PRD 5.2 keeps AWS deployment out of scope. Confirm that "cloud-ready, verified locally" is acceptable. Resolved 2026-12-11 as a position, not an approval: "cloud-ready, verified locally" (`docs/remediation/R07-storage-cloud.md`, end).

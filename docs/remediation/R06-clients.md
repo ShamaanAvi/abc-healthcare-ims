@@ -17,7 +17,7 @@ The brief asks for access from different clients with different graphical user i
 | `cli-client` | Java 21 console application | Text menu (TRD 13): login, list, add and delete patients, count patients, total cost, patient history, list staff |
 
 The CLI is not graphical. Whether role-specific React screens plus an independent CLI meet "different graphical user interfaces" is not settled by the repository:
-- The CWK1 report is not in the repository (R00 open question 1).
+- The CWK1 design (Figure 2, "multiple clients / GUIs") shows a React web client and an Admin CLI client, and FR14 asks for "more than one client type"; so the CWK1 design is met by web and CLI (`docs/cwk1-comparison.md` section 7). The brief's wording "different graphical user interfaces" is what the desktop client answers.
 - No clarification from the module leader is recorded (R00 open question 3).
 
 This document therefore does not claim that the requirement is met, and it does not claim lecturer approval.

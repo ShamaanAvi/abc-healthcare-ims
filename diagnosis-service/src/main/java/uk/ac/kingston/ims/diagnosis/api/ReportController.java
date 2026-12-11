@@ -8,7 +8,7 @@
  *  Purpose    : REST endpoints of the diagnosis service (/api/reports):
  *               draft, revise, confirm, list, read and the pending queue,
  *               with role checks. All rules live in DiagnosisService.
- *  Design ref : CWK1 Fig. 2 (IDiagnosisAPI), Fig. 5, Table 12, TRD 7.8
+ *  Design ref : CWK1 Fig. 2 (IReportAPI), Fig. 5, Table 12, TRD 7.8
  *  Traces to  : FR4, FR8, FR9, FR13
  * ============================================================================
  */

@@ -7,7 +7,7 @@
  *  Created    : 2026-12-09
  *  Purpose    : Business operations of the diagnosis service: draft, revise
  *               and confirm reports, and read them with role-based views.
- *  Design ref : CWK1 Fig. 2 (IDiagnosisAPI), Fig. 5, TRD 7.8
+ *  Design ref : CWK1 Fig. 2 (IReportAPI), Fig. 5, TRD 7.8
  *  Traces to  : FR4, FR8, FR9, FR13
  * ============================================================================
  */

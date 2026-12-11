@@ -8,7 +8,7 @@
  *  Purpose    : Declarative HTTP interface to diagnosis-service: a patient's
  *               reports for the history. With the caller's JWT relayed, a
  *               patient only receives their own confirmed reports.
- *  Design ref : CWK1 Fig. 2 (IDiagnosisAPI), Fig. 6, TRD 7.4.1, TRD 8
+ *  Design ref : CWK1 Fig. 2 (IReportAPI), Fig. 6, TRD 7.4.1, TRD 8
  *  Traces to  : FR9, FR12
  * ============================================================================
  */

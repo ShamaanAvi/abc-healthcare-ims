@@ -49,3 +49,7 @@ logs/
 
 # Submission artefacts built locally
 *.zip
+
+# CWK1 report: kept locally for the design comparison, never published
+# (the repository is public; see docs/cwk1-comparison.md)
+docs/cwk1-source/

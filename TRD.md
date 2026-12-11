@@ -653,6 +653,12 @@ As implemented (Phase 8): the gateway sets `X-Correlation-Id` (or keeps the call
 |---|---|
 | Fig. 2 component "Auth Service / IAuthAPI" | `auth-service`, `AuthController`, `AuthClient` |
 | Fig. 2 "Patient Service / IPatientAPI, IHistoryAPI" | `PatientController`, `PatientHistoryController`, `PatientService`, `PatientHistoryService` |
+| Fig. 2 "Staff Service / IStaffAPI" | `StaffController`, `StaffService` |
+| Fig. 2 "Imaging Service / IImageAPI" | `ImageController`, `ImageService` |
+| Fig. 2 "Workflow Service / IWorkflowAPI" | `WorkflowController`, `WorkflowService` |
+| Fig. 2 "Diagnosis Service / IReportAPI" | `ReportController`, `DiagnosisService`, `DiagnosisClient` |
+| Fig. 2 "Billing Service / IBillingAPI" | `BillingController`, `BillingService`, `BillingClient` |
+| Fig. 2 "Audit Service / IAuditAPI" | `AuditController`, `AuditService` |
 | Fig. 2 "Message Broker ims.events" | `EventRouting`, `CommonRabbitConfig` |
 | Fig. 3 `Person`, `Address`, `Patient` | `patient-service/domain/Person.java`, `Address.java`, `Patient.java` |
 | Fig. 3 `MedicalStaff`, `Doctor`, `Radiologist` | `staff-service/domain/*` |
@@ -666,6 +672,8 @@ As implemented (Phase 8): the gateway sets `X-Correlation-Id` (or keeps the call
 | Fig. 6 history sequence | `PatientHistoryService.getHistory` parallel clients |
 | Table 11 tariff | `Tariff`, strategies, `PricingStrategyTest` |
 | Table 12 endpoints | controllers listed in Section 7 |
+
+Checked against the CWK1 report on 2026-12-12 (Phase 8R, R00 open question 1): every Fig. 3 name exists in the code, and the Table 11 tariff is identical. Deliberate deviations, role differences from Table 12, one corrected interface name (`IReportAPI`) and one open gap (gateway rate limiting) are recorded in `docs/cwk1-comparison.md`.
 
 ## 18. Prototype ADRs to write in `docs/adr/`
 
