@@ -30,4 +30,5 @@ data
 # every image. Module pom.xml files stay: the Maven reactor reads them all.
 docker-compose*.yml
 cli-client/src
+desktop-client/src
 **/src/test

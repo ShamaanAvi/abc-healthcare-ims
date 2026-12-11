@@ -47,6 +47,7 @@
         <module>billing-service</module>
         <module>audit-service</module>
         <module>cli-client</module>
+        <module>desktop-client</module>
     </modules>
 
     <properties>

@@ -23,7 +23,7 @@ WORKDIR /workspace
 COPY . .
 # Shared Maven cache across image builds; "locked" stops concurrent builds clashing
 RUN --mount=type=cache,target=/root/.m2,sharing=locked \
-    sh mvnw -B -q -T 1C package -DskipTests -pl '!cli-client'
+    sh mvnw -B -q -T 1C package -DskipTests -pl '!cli-client,!desktop-client'
 
 # ---- runtime stage ----------------------------------------------------------
 FROM eclipse-temurin:21-jre
