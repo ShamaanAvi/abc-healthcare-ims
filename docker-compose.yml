@@ -277,8 +277,8 @@ services:
       DB_PASSWORD: ${IMAGING_DB_PASSWORD:-change-me-imaging-db-password}
       SPRING_PROFILES_ACTIVE: ${IMAGING_PROFILES:-}   # set to s3 to store images in MinIO
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-}
-      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-}
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-ims-minio}                      # same defaults as minio below (R07)
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change-me-minio-password}
     volumes:
       - imagedata:/data/images            # LocalImageStorage root (default profile)
       - ./seed/images:/seed/images:ro     # synthetic sample images for the seed
@@ -291,6 +291,9 @@ services:
         condition: service_healthy
       discovery-server:
         condition: service_healthy
+      minio:                            # only with --profile s3; ignored otherwise (R07)
+        condition: service_started
+        required: false
     mem_limit: *java-mem-limit
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]

@@ -8,6 +8,8 @@
  *  Purpose    : ImageStorage backed by an S3 bucket (AWS SDK v2). With an
  *               endpoint override it talks to MinIO in docker compose
  *               (profile s3). Creates the bucket on first start if needed.
+ *               Every store failure, including an SDK retry of a one-shot
+ *               upload stream, becomes ImageStorageException (R07).
  *  Design ref : CWK1 Fig. 3 (ImageStorage), TRD 7.6, ADR-P5
  *  Traces to  : FR5, NFR5
  * ============================================================================
@@ -73,8 +75,10 @@ public class S3ImageStorage implements ImageStorage {
                     .contentLength(size), RequestBody.fromInputStream(data, size));
             log.info("Image stored in S3 key={} sizeBytes={}", key, size);
             return key;
-        } catch (SdkException sdkFailure) {
-            throw new ImageStorageException("Image could not be stored", sdkFailure);
+        } catch (SdkException | IllegalStateException storeFailure) {
+            // IllegalStateException: the SDK retried after a connection failure, but an upload stream
+            // can be read only once (found in R07 with MinIO stopped); still a storage failure
+            throw new ImageStorageException("Image could not be stored", storeFailure);
         }
     }
 

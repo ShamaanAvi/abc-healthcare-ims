@@ -57,6 +57,7 @@ ims:
       region: ${S3_REGION:eu-west-2}
       access-key: ${S3_ACCESS_KEY:}
       secret-key: ${S3_SECRET_KEY:}
+      path-style: ${S3_PATH_STYLE:true}   # true for MinIO; false (virtual-hosted) for AWS S3 (R07)
   seed:
     enabled: ${SEED_ENABLED:true}
     images-dir: ${SEED_IMAGES_DIR:/seed/images}
