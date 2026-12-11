@@ -149,6 +149,7 @@ Supporting classes added during Phase 1 (helpers around the contracts above; no 
 | `security.ImsSecurityConfigurer` | builds the base `SecurityFilterChain` (the "base SecurityFilterChain helper") |
 | `security.ImsSecurityProperties` (record) | `ims.security.public-paths`: extra paths a service opens without a token (e.g. login) |
 | `audit.PatientAccessGuard` | `checkAccess(patientId, resourceType, resourceId)`: ownership rule + `AuditEvent(DENIED)` + `ForbiddenException`, used by every service with patient data |
+| `audit.AccessAuditor` | Phase 8R (R05): `denied(resourceType, resourceId, patientId)` and `listRead(resourceType, resourceId, patientIds)` (one READ per distinct patient, through `AuditPublisher.publishAll`); used by `PatientAccessGuard.recordDenied` / `recordListRead` and by `GlobalExceptionHandler` for role refusals |
 | `error.ImsException` (abstract) | base of the business exceptions |
 | `error.DownstreamServiceException` | 502 when another IMS service fails (e.g. patient compensation) |
 | `error.UnauthorizedException` | 401 for failed logins ("Invalid username or password", "Account is disabled"); added in Phase 2 |
@@ -194,6 +195,13 @@ Auto-configuration: expose via `META-INF/spring/org.springframework.boot.autocon
 - **api-gateway** validates the token on every route except `POST /api/auth/login`, `/actuator/health`, Swagger paths. Invalid → 401 JSON.
 - **Every service** also validates the token (`JwtAuthenticationFilter` from ims-common) and enforces roles with `@PreAuthorize` (enable method security). This is defence in depth (CWK1 ADR-05).
 - **Ownership rule** (FR4, NFR2): when role is `PATIENT`, any endpoint with a `patientId` must check `currentUser.personId == patientId`, else throw `ForbiddenException` and publish an `AuditEvent` with `action=DENIED`.
+- As implemented (Phase 8R, R05; evidence in `docs/remediation/R05-access-audit.md`):
+  - The ownership 403 message is the same for every refusal ("You may only access your own patient records"), so a record looked up by its own ID does not reveal its owner.
+  - A role refusal (`@PreAuthorize`) is audited too, by `GlobalExceptionHandler` through `AccessAuditor`: `DENIED`, resource type `ENDPOINT`, resource ID "METHOD path".
+  - A refused revision of another radiologist's draft is audited as `DENIED REPORT <id>`.
+  - Staff list and search reads that name no patient record one `READ` per distinct patient in the result (`PatientAccessGuard.recordListRead`), with resource ID `search`, `query` or `pending`.
+  - Request-body validation still runs before the role check, so a refused role sending a malformed body gets 400 and is not audited.
+  - The verified endpoint-by-role matrix is in the R05 evidence document (`scripts/access-audit-check.mjs`).
 - Passwords: `BCryptPasswordEncoder`.
 - Internal endpoints (`/internal/**`) are only called service-to-service with the forwarded admin JWT; they still require `ADMIN`.
 - CORS: gateway allows `http://localhost:5173`.
@@ -452,7 +460,7 @@ Entity `AuditRecord` (all `AuditEvent` fields; append-only: no update/delete end
 |---|---|---|
 | GET | `/api/audit?patientId=&action=&from=&to=` | ADMIN, newest first, paged |
 
-As implemented (Phase 6): `AuditRecord` is a Hibernate `@Immutable` entity whose columns are all `updatable = false`; `AuditRecordRepository` extends `Repository` and exposes only `save`, `existsByEventId` and the filtered `search`. Each record also keeps `receivedAt`. `event_id` is unique, so a redelivered event is stored once (checked first, and a unique-key clash from a concurrent copy is treated as a duplicate). An event with an unknown action or a missing required field is rejected with `AmqpRejectAndDontRequeueException` and goes straight to `audit.dlq`; other failures are retried 3 times first (TRD 9). `from` and `to` are ISO dates (UTC); `to` is inclusive. Results are sorted by `occurredAt` then `id`, newest first; default page size 50, maximum 200. Only patient-ownership refusals produce `DENIED` records; a 403 caused by role checks (`@PreAuthorize`) is not audited in the prototype. Events published before `audit.q` existed (Phases 1 to 5) were dropped by the broker and are not in the log.
+As implemented (Phase 6): `AuditRecord` is a Hibernate `@Immutable` entity whose columns are all `updatable = false`; `AuditRecordRepository` extends `Repository` and exposes only `save`, `existsByEventId` and the filtered `search`. Each record also keeps `receivedAt`. `event_id` is unique, so a redelivered event is stored once (checked first, and a unique-key clash from a concurrent copy is treated as a duplicate). An event with an unknown action or a missing required field is rejected with `AmqpRejectAndDontRequeueException` and goes straight to `audit.dlq`; other failures are retried 3 times first (TRD 9). `from` and `to` are ISO dates (UTC); `to` is inclusive. Results are sorted by `occurredAt` then `id`, newest first; default page size 50, maximum 200. Only patient-ownership refusals produced `DENIED` records up to Phase 8; since Phase 8R (R05) a 403 caused by a role check (`@PreAuthorize`) is recorded too (resource type `ENDPOINT`), and staff list reads record one `READ` per listed patient (TRD Section 6). Events published before `audit.q` existed (Phases 1 to 5) were dropped by the broker and are not in the log.
 
 ## 8. HTTP interface clients (Boot 4 HTTP Service Clients)
 
