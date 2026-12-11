@@ -68,3 +68,7 @@ The start phase is now limited by CPU: ten JVMs start together on a 4-core CPU a
 - The image build varied from 92 to 147 s on the same machine and commit, depending on other host load. One run near the top of that range would still be about 280 s overall.
 - Cold run 3 of the first post-change series (`2a46305`) failed because of problem 4 and was not recorded in the CSV (the script stops before writing when `up` fails). The two runs of that series that did complete (221.6 s and 214.8 s) are in the CSV.
 - Before the script fix in the R01 commits, a row was marked `+dirty` whenever the tracked results CSV itself had changed, so rows marked `+dirty` from the same commit ran unchanged code.
+
+## Revision (Phase 8R R08, 2026-12-11)
+
+Re-measured at `590d2cc` after Docker Desktop was changed to **4 CPUs** (this package used 8). Single runs: cold build to ready 577.7 s (build 226 s), warm 171.0 s, smoke passed both times. With 4 CPUs the 300 s target is **not met**; the result above (met with 8 CPUs) still holds for its stated conditions. Details: `docs/remediation/R08-regression.md` section 4.

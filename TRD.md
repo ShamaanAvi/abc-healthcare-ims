@@ -637,6 +637,8 @@ Target: ≥ 70% line coverage on `service` and `domain` packages (JaCoCo report 
 
 As implemented (Phase 8): the parent POM runs the JaCoCo agent with every module's tests and writes `<module>/target/site/jacoco/` (HTML and CSV) in the `test` phase. `scripts/coverage-summary.sh` adds up the `*.service` and `*.domain` packages of the eight business services and exits 1 if any is below 70%. Measured on 2026-12-10 (270 tests, 0 failures): auth 98.2%, patient 86.7%, staff 74.7%, imaging 95.6%, workflow 96.0%, diagnosis 92.6%, billing 100%, audit 97.9%; 90.7% overall (945 of 1042 lines). The build is slow when the whole stack is running in a 4 GB Docker VM (the VM swaps); stop the stack or give the VM 6 GB for faster test runs.
 
+Re-measured in Phase 8R R08 (`docs/remediation/R08-regression.md`, revision `590d2cc`): 366 Java tests, 0 failures (2 desktop live tests skipped without a stack); service + domain coverage 92.2% (979 of 1062 lines), lowest staff-service 77.5%. Also: web 45 tests (`npm test`), desktop client 24 with fonts and the stack (`scripts/desktop-client-test.sh`), and the full-stack scripts listed in `CLAUDE.md` (Phase 8R regression checks), including `scripts/fr-regression-check.mjs` for FR1 to FR16.
+
 ## 16. Observability (lightweight)
 
 - Actuator health on all services; gateway route list at `/actuator/gateway/routes` (since Phase 8R R04 only when `GATEWAY_ACTUATOR_ENDPOINTS` includes `gateway`, as `docker-compose.dev.yml` sets: the list is unauthenticated).
