@@ -48,6 +48,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -143,6 +144,9 @@ class DiagnosisServiceImplTest {
         when(repository.findById(7L)).thenReturn(Optional.of(storedDraft()));
 
         assertThatThrownBy(() -> service.reviseReport(7L, "x", "y")).isInstanceOf(ForbiddenException.class);
+        verify(auditPublisher).publish(argThat(event -> "DENIED".equals(event.action())
+                && "7".equals(event.resourceId()) && Long.valueOf(100000L).equals(event.patientId())
+                && Long.valueOf(4L).equals(event.actorId())));
     }
 
     @Test
@@ -183,6 +187,31 @@ class DiagnosisServiceImplTest {
 
         verify(repository).findByPatientIdAndStatusOrderByCreatedAtDesc(100000L, ReportStatus.CONFIRMED);
         assertThat(service.listReports(null, ReportStatus.DRAFT)).isEmpty();
+    }
+
+    @Test
+    void staffListAcrossPatientsIsAuditedOncePerPatient() {
+        TestTokens.signIn(DANA);
+        DiagnosticReport other = DiagnosticReport.draft(100002L, UUID.randomUUID(), "MRI", 500001L, "f", "d");
+        when(repository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(storedDraft(), other, storedDraft()));
+
+        service.listReports(null, null);
+
+        verify(auditPublisher).publishAll(argThat(events -> events.size() == 2
+                && events.stream().allMatch(event -> "READ".equals(event.action()) && "query".equals(event.resourceId()))
+                && events.stream().map(event -> event.patientId()).toList().equals(List.of(100000L, 100002L))));
+    }
+
+    @Test
+    void pendingListIsAuditedPerPatient() {
+        TestTokens.signIn(DANA);
+        when(repository.findByStatusOrderByCreatedAtAsc(ReportStatus.DRAFT)).thenReturn(List.of(storedDraft()));
+
+        service.pendingReports();
+
+        verify(auditPublisher).publishAll(argThat(events -> events.size() == 1
+                && "pending".equals(events.get(0).resourceId())
+                && Long.valueOf(100000L).equals(events.get(0).patientId())));
     }
 
     @Test

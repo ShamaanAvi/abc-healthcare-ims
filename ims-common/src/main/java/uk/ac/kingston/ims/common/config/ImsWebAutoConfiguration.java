@@ -14,6 +14,7 @@
  */
 package uk.ac.kingston.ims.common.config;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -23,6 +24,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.servlet.DispatcherServlet;
+import uk.ac.kingston.ims.common.audit.AccessAuditor;
 import uk.ac.kingston.ims.common.error.GlobalExceptionHandler;
 import uk.ac.kingston.ims.common.web.CorrelationIdFilter;
 
@@ -35,12 +37,13 @@ public class ImsWebAutoConfiguration {
     /**
      * The shared {@code @RestControllerAdvice}.
      *
+     * @param accessAuditor audits refusals by role, when the service has auditing
      * @return exception handler producing {@code ApiError} bodies
      */
     @Bean
     @ConditionalOnMissingBean
-    public GlobalExceptionHandler globalExceptionHandler() {
-        return new GlobalExceptionHandler();
+    public GlobalExceptionHandler globalExceptionHandler(ObjectProvider<AccessAuditor> accessAuditor) {
+        return new GlobalExceptionHandler(accessAuditor.getIfAvailable());
     }
 
     /**

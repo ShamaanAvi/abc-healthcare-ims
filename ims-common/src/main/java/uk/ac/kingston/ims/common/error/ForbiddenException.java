@@ -15,7 +15,7 @@ package uk.ac.kingston.ims.common.error;
 /**
  * Thrown when an authenticated user may not access a resource.
  * Mapped to HTTP 403 Forbidden by {@link GlobalExceptionHandler}.
- * Example: {@code throw new ForbiddenException("Access to patient 100001 is not allowed")}
+ * Example: {@code throw new ForbiddenException("You may only access your own patient records")}
  */
 public class ForbiddenException extends ImsException {
 

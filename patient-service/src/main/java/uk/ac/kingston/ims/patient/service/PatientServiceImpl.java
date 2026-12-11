@@ -53,6 +53,9 @@ public class PatientServiceImpl implements PatientService {
     /** {@code resourceType} used in audit events. */
     public static final String RESOURCE_TYPE = "PATIENT";
 
+    /** Resource ID recorded for the patients returned by a search. */
+    static final String SEARCH_RESOURCE_ID = "search";
+
     /** A search term made only of digits is treated as a patient ID (FR13). */
     private static final Pattern NUMERIC_ID = Pattern.compile("\\d{1,18}");
 
@@ -112,6 +115,14 @@ public class PatientServiceImpl implements PatientService {
     @Override
     @Transactional(readOnly = true)
     public Page<Patient> searchPatients(String query, Pageable pageable) {
+        Page<Patient> result = findPatients(query, pageable);
+        // Traces: FR15 (staff search: one READ per patient listed)
+        patientAccessGuard.recordListRead(RESOURCE_TYPE, SEARCH_RESOURCE_ID,
+                result.getContent().stream().map(Patient::getId).toList());
+        return result;
+    }
+
+    private Page<Patient> findPatients(String query, Pageable pageable) {
         if (query == null || query.isBlank()) {
             return patientRepository.findByStatus(PatientStatus.ACTIVE, pageable);
         }

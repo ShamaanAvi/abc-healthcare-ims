@@ -24,6 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import uk.ac.kingston.ims.common.audit.AuditPublisher;
+import uk.ac.kingston.ims.common.audit.PatientAccessGuard;
 import uk.ac.kingston.ims.common.events.AuditEvent;
 import uk.ac.kingston.ims.common.security.InMemoryRevocationList;
 import uk.ac.kingston.ims.common.security.Roles;
@@ -115,6 +116,13 @@ class ImsCommonAutoConfigurationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.error").value("Forbidden"));
+
+        verify(auditPublisher).publish(argThat(event ->
+                "DENIED".equals(event.action())
+                        && "ENDPOINT".equals(event.resourceType())
+                        && "GET /api/admin-only".equals(event.resourceId())
+                        && Long.valueOf(3L).equals(event.actorId())
+                        && event.patientId() == null));
     }
 
     @Test
@@ -171,7 +179,7 @@ class ImsCommonAutoConfigurationTest {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/patients/100001/data").header("Authorization", BEARER + paulToken))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Access to patient 100001 is not allowed"));
+                .andExpect(jsonPath("$.message").value(PatientAccessGuard.FORBIDDEN_MESSAGE));
 
         verify(auditPublisher).publish(argThat(event ->
                 "DENIED".equals(event.action())

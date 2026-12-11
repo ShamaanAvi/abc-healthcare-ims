@@ -28,6 +28,8 @@ import uk.ac.kingston.ims.common.events.AuditEvent;
 import uk.ac.kingston.ims.common.events.EventRouting;
 import uk.ac.kingston.ims.common.outbox.EventOutbox;
 
+import java.util.List;
+
 /**
  * Audit events through the transactional outbox.
  */
@@ -59,6 +61,23 @@ public class OutboxAuditPublisher implements AuditPublisher {
             return;
         }
         newTransaction.executeWithoutResult(status -> outbox.enqueue(routingKey, event.eventId(), event));
+    }
+
+    /**
+     * Stores several read or denial events in one new transaction (e.g. one per patient in a
+     * list result), so a large list costs one commit, not one per patient.
+     *
+     * @param events the events to publish
+     * @throws RuntimeException if the events cannot be stored (none are kept; the request fails)
+     */
+    @Override
+    public void publishAll(List<AuditEvent> events) {
+        if (events.stream().anyMatch(OutboxAuditPublisher::joinsCurrentChange)) {
+            events.forEach(this::publish); // successful changes keep their own commit rule
+            return;
+        }
+        newTransaction.executeWithoutResult(status -> events.forEach(event ->
+                outbox.enqueue(EventRouting.auditRoutingKey(event.sourceService()), event.eventId(), event)));
     }
 
     /**

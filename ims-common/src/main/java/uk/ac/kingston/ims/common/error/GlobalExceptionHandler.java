@@ -7,9 +7,10 @@
  *  Created    : 2026-12-09
  *  Purpose    : Turns every exception thrown by a controller into the
  *               standard ApiError JSON with the right HTTP status. Shared by
- *               all servlet services through auto-configuration.
- *  Design ref : TRD Section 11 (error model)
- *  Traces to  : NFR-Q2, C-7
+ *               all servlet services through auto-configuration. A 403 from
+ *               a role check is also recorded as a DENIED audit event (R05).
+ *  Design ref : TRD Section 11 (error model), Section 7.10 (audit)
+ *  Traces to  : NFR-Q2, C-7, FR4, FR15
  * ============================================================================
  */
 package uk.ac.kingston.ims.common.error;
@@ -38,6 +39,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.MismatchedInputException;
+import uk.ac.kingston.ims.common.audit.AccessAuditor;
 import uk.ac.kingston.ims.common.web.CorrelationId;
 
 import java.math.BigDecimal;
@@ -67,6 +69,21 @@ import java.util.UUID;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** Records refusals by role; {@code null} in a service without auditing. */
+    private final AccessAuditor accessAuditor;
+
+    /** Handler without auditing of role refusals. */
+    public GlobalExceptionHandler() {
+        this(null);
+    }
+
+    /**
+     * @param accessAuditor records refusals by role, or {@code null} for none
+     */
+    public GlobalExceptionHandler(AccessAuditor accessAuditor) {
+        this.accessAuditor = accessAuditor;
+    }
 
     /**
      * Maps IMS business exceptions to their HTTP status.
@@ -103,8 +120,25 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException exception,
                                                        HttpServletRequest request) {
+        auditRoleRefusal(request);
         return build(HttpStatus.FORBIDDEN, "You do not have permission to perform this action",
                 request.getRequestURI(), Map.of());
+    }
+
+    /**
+     * Records a refusal by role. Nothing is served either way, so a failure to store the
+     * record is logged and the caller still gets the 403.
+     */
+    private void auditRoleRefusal(HttpServletRequest request) {
+        if (accessAuditor == null) {
+            return;
+        }
+        try {
+            accessAuditor.denied(AccessAuditor.ENDPOINT_RESOURCE_TYPE,
+                    request.getMethod() + " " + request.getRequestURI(), null); // Traces: FR4, FR15
+        } catch (RuntimeException auditFailure) {
+            log.error("Role refusal could not be audited path={}", request.getRequestURI(), auditFailure);
+        }
     }
 
     /**

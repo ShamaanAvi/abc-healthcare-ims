@@ -63,6 +63,9 @@ public class ImageServiceImpl implements ImageService {
     /** {@code resourceId} recorded when a list of images is read. */
     static final String LIST_RESOURCE_ID = "list";
 
+    /** Resource ID recorded for each patient in a staff list that names no patient. */
+    static final String QUERY_RESOURCE_ID = "query";
+
     private static final int MAX_FILENAME_LENGTH = 255;
 
     private static final Logger log = LoggerFactory.getLogger(ImageServiceImpl.class);
@@ -156,6 +159,9 @@ public class ImageServiceImpl implements ImageService {
         Page<MedicalImage> page = imageRepository.findAll(specification, pageable);
         if (effectiveFilter.patientId() != null) {
             audit(AuditAction.READ, LIST_RESOURCE_ID, effectiveFilter.patientId()); // Traces: FR15
+        } else { // Traces: FR15 (staff list across patients: one READ per patient in the page)
+            patientAccessGuard.recordListRead(RESOURCE_TYPE, QUERY_RESOURCE_ID,
+                    page.getContent().stream().map(MedicalImage::getPatientId).toList());
         }
         return page;
     }

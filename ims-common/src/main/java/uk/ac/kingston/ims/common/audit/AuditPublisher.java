@@ -16,14 +16,29 @@ package uk.ac.kingston.ims.common.audit;
 
 import uk.ac.kingston.ims.common.events.AuditEvent;
 
-/** Publishes {@link AuditEvent}s. Implementations must never throw to the caller. */
+import java.util.List;
+
+/**
+ * Publishes {@link AuditEvent}s. What happens on failure depends on the implementation:
+ * {@link OutboxAuditPublisher} (every service with a database) fails the request when the
+ * event cannot be stored; {@link RabbitAuditPublisher} logs and carries on.
+ */
 public interface AuditPublisher {
 
     /**
-     * Records an audit event. Failures are logged, not propagated, so auditing
-     * cannot break the user's request.
+     * Records an audit event.
      *
      * @param event the event to publish
      */
     void publish(AuditEvent event);
+
+    /**
+     * Records several audit events, e.g. one per patient in a list result.
+     * Implementations may store them together.
+     *
+     * @param events the events to publish
+     */
+    default void publishAll(List<AuditEvent> events) {
+        events.forEach(this::publish);
+    }
 }

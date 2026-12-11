@@ -30,6 +30,7 @@ import uk.ac.kingston.ims.common.outbox.JdbcOutboxRepository;
 import uk.ac.kingston.ims.common.outbox.TransactionalEventOutbox;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -110,6 +111,20 @@ class OutboxAuditPublisherTest {
     void readAudit_inAReadOnlyTransaction_isStoredInANewOne() {
         readOnly.executeWithoutResult(status -> publisher.publish(audit(AuditAction.READ)));
         assertThat(stored("audit.imaging-service")).isEqualTo(1);
+    }
+
+    @Test
+    void listReads_inAReadOnlyTransaction_areStoredTogether() {
+        readOnly.executeWithoutResult(status -> publisher.publishAll(List.of(audit(AuditAction.READ),
+                audit(AuditAction.READ), audit(AuditAction.READ))));
+        assertThat(stored("audit.imaging-service")).isEqualTo(3);
+    }
+
+    @Test
+    void listReads_bufferUnavailable_storeNoneAndFail() {
+        jdbcClient.sql("DROP TABLE " + JdbcOutboxRepository.TABLE).update();
+        assertThatThrownBy(() -> publisher.publishAll(List.of(audit(AuditAction.READ), audit(AuditAction.READ))))
+                .isInstanceOf(RuntimeException.class);
     }
 
     @Test

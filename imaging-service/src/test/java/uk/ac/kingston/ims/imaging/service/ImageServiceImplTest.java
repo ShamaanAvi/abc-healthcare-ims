@@ -23,6 +23,7 @@ import org.mockito.InOrder;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.transaction.support.TransactionOperations;
@@ -48,6 +49,7 @@ import uk.ac.kingston.ims.imaging.support.TestImages;
 import uk.ac.kingston.ims.imaging.support.TestTokens;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -56,6 +58,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -176,6 +179,20 @@ class ImageServiceImplTest {
         verify(auditPublisher).publish(audit.capture());
         assertThat(audit.getValue().patientId()).isEqualTo(100000L);
         assertThat(audit.getValue().action()).isEqualTo(AuditAction.READ.name());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void listImages_staffWithoutPatientFilter_auditsEachPatientInThePage() {
+        TestTokens.signIn(new AuthenticatedUser(2L, "dana.doctor", Roles.DOCTOR, 500000L));
+        when(repository.findAll(any(Specification.class), any(PageRequest.class))).thenReturn(new PageImpl<>(
+                List.of(storedImage(100001L), storedImage(100002L), storedImage(100001L))));
+
+        service.listImages(new ImageFilter(null, null, null, null, null), PageRequest.of(0, 20));
+
+        verify(auditPublisher).publishAll(argThat(events -> events.size() == 2
+                && events.stream().allMatch(event -> "READ".equals(event.action()) && "query".equals(event.resourceId()))));
+        verify(auditPublisher, never()).publish(any());
     }
 
     @Test

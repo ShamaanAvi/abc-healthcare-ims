@@ -61,6 +61,12 @@ public class DiagnosisServiceImpl implements DiagnosisService {
     /** {@code resourceId} recorded when a list of reports is read. */
     static final String LIST_RESOURCE_ID = "list";
 
+    /** Resource ID recorded for each patient in a staff list that names no patient. */
+    static final String QUERY_RESOURCE_ID = "query";
+
+    /** Resource ID recorded for the patients whose drafts appear in the pending list. */
+    static final String PENDING_RESOURCE_ID = "pending";
+
     private static final Logger log = LoggerFactory.getLogger(DiagnosisServiceImpl.class);
 
     private final DiagnosticReportRepository reportRepository;
@@ -125,6 +131,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         AuthenticatedUser caller = CurrentUser.get();
         DiagnosticReport report = findReport(reportId);
         if (!Objects.equals(report.getRadiologistId(), staffId(caller))) {
+            patientAccessGuard.recordDenied(RESOURCE_TYPE, String.valueOf(reportId), report.getPatientId()); // FR15
             throw new ForbiddenException("Only the radiologist who drafted this report may revise it");
         }
         report.revise(findings.trim(), diagnosis.trim()); // 409 when already confirmed (FR9)
@@ -173,6 +180,8 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         List<DiagnosticReport> reports = query(effectivePatientId, effectiveStatus); // Traces: FR13
         if (effectivePatientId != null) {
             audit(AuditAction.READ, LIST_RESOURCE_ID, effectivePatientId); // Traces: FR15
+        } else { // Traces: FR15 (staff list across patients: one READ per patient listed)
+            patientAccessGuard.recordListRead(RESOURCE_TYPE, QUERY_RESOURCE_ID, patientIds(reports));
         }
         return reports;
     }
@@ -193,7 +202,13 @@ public class DiagnosisServiceImpl implements DiagnosisService {
     @Override
     @Transactional(readOnly = true)
     public List<DiagnosticReport> pendingReports() {
-        return reportRepository.findByStatusOrderByCreatedAtAsc(ReportStatus.DRAFT);
+        List<DiagnosticReport> drafts = reportRepository.findByStatusOrderByCreatedAtAsc(ReportStatus.DRAFT);
+        patientAccessGuard.recordListRead(RESOURCE_TYPE, PENDING_RESOURCE_ID, patientIds(drafts)); // Traces: FR15
+        return drafts;
+    }
+
+    private static List<Long> patientIds(List<DiagnosticReport> reports) {
+        return reports.stream().map(DiagnosticReport::getPatientId).toList();
     }
 
     private List<DiagnosticReport> query(Long patientId, ReportStatus status) {
