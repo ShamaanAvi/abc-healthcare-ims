@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted (verification side implemented in Phase 1; issuing in Phase 2) |
+| Status | Accepted (verification side implemented in Phase 1; issuing in Phase 2; revised in Phase 8R R04) |
 | Date | 2026-12-09 |
 | Related | TRD Section 6, CWK1 Table 17, CWK1 ADR-05 |
 
@@ -24,3 +24,25 @@ Every service validates the JWT itself (defence in depth, CWK1 ADR-05). In produ
 - Rotation means restarting every container with a new secret, which invalidates all tokens. With JWKS, keys rotate without restarts.
 - A token stays cryptographically valid until it expires, even after the account is disabled. Since Phase 8R this is handled by revocation events and a snapshot checked by the gateway and every service (ADR-P6).
 - Moving to RS256 changes only `JwtService` (key type) and `TokenIssuer`; filters, roles and claims stay the same.
+
+## Revision (2026-12-11, Phase 8R R04): published demo secret
+
+Finding: `.env.example` ships a placeholder `JWT_SECRET`, and the local `.env` used for development still held it. A token signed with that public value and `role=ADMIN` was accepted by the gateway: 200 on `GET /api/patients` and `GET /api/audit`. Before R04 the gateway and every service port were published on all interfaces, so anyone on the same network who had read the repository could have done this.
+
+Decision:
+
+- Only the gateway (8080) and web client (5173) are published, on `127.0.0.1` by default (`IMS_BIND_ADDRESS`). A demo secret is then only usable from the machine itself.
+- `DemoDefaultsGuard` (ims-common) checks, at start-up of the gateway and every service:
+  - the placeholder secrets (any value starting with `change-me`): JWT secret, database password, RabbitMQ password and S3 secret key;
+  - the RabbitMQ `guest` account;
+  - the demo seed.
+- What the guard does depends on `IMS_ENVIRONMENT`:
+  - `local` (the default): logs a warning naming the settings.
+  - any other value: refuses to start.
+  - It never prints the values.
+
+Consequences:
+
+- A real secret is still a manual step for a local demo (the placeholder keeps `cp .env.example .env && docker compose up` working). Generate one with `openssl rand -base64 48`.
+- Rotation is unchanged: change `JWT_SECRET` and recreate every container. All issued tokens become invalid, and users log in again.
+- The secret is shared by the issuer and all verifiers, so any compromised service could mint tokens. RS256 with a managed identity provider (CWK1 Table 17) remains the production answer and is not implemented.

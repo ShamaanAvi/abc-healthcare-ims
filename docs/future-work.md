@@ -11,3 +11,8 @@ Improvements deliberately left out of the prototype (CLAUDE.md golden rule 10). 
 | Change-data-capture relay (for example Debezium) instead of the polling outbox relay | The polling relay is enough at prototype volume; the outbox itself is implemented (Phase 8R) | ADR-P4 |
 | Orphan-file sweep: delete stored image files that have no metadata row (only a crash between storing the file and committing the metadata leaves one) | Storage cost only; no record or event refers to such a file | ADR-P4 |
 | Metrics and alerts for the outbox backlog and the dead-letter queues (today: ERROR log lines and the RabbitMQ management UI) | No monitoring stack in the prototype | ADR-P4 |
+| TLS at the ingress and on internal links (services, PostgreSQL, RabbitMQ, MinIO); private subnets for everything but the ingress | A local Compose demo has no certificates or network segmentation; the local default is loopback-only ports instead | TRD 14 (production boundary), R04 |
+| Secrets from a secret manager with rotation, instead of `.env` | No secret manager in the local stack; `DemoDefaultsGuard` refuses published values outside `IMS_ENVIRONMENT=local` | ADR-P2, R04 |
+| Encryption at rest (database, broker volume, image bucket), automated backups with tested restore | Provided by the managed cloud services in the target design; not available locally | ADR-P3, ADR-P5, R04 |
+| Schema migrations (Flyway) so service database logins need no DDL rights | `ddl-auto=update` is enough for the prototype; each service login owns only its own database | ADR-P3, R04 |
+| One PostgreSQL instance (Amazon RDS) per service or service group, removing the shared failure domain | Memory on a student laptop; logical isolation with one login per service is implemented | ADR-P3 |

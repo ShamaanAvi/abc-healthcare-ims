@@ -153,6 +153,7 @@ Supporting classes added during Phase 1 (helpers around the contracts above; no 
 | `error.DownstreamServiceException` | 502 when another IMS service fails (e.g. patient compensation) |
 | `error.UnauthorizedException` | 401 for failed logins ("Invalid username or password", "Account is disabled"); added in Phase 2 |
 | `config.ImsOpenApiAutoConfiguration` | OpenAPI title + "Bearer JWT" security scheme for Swagger UI in every service (active only when springdoc is present); added in Phase 2 |
+| `config.ImsDeploymentAutoConfiguration`, `config.DemoDefaultsGuard` | Start-up check for published demo values (placeholder secrets, RabbitMQ guest, seed): warns when `ims.environment=local`, refuses to start otherwise; names settings, never values (Phase 8R, R04) |
 | `config.ImsHttpClientAutoConfiguration` | `RestClientHttpServiceGroupConfigurer` that adds `TokenRelay` to every HTTP Service Client group (Section 8); added in Phase 3 |
 | `web.PageResponse<T>` (record) | `{content, page, size, totalElements, totalPages}`: stable JSON for paged lists instead of serialising Spring's `Page`; added in Phase 3 |
 | `web.CorrelationId`, `web.CorrelationIdFilter` | `X-Correlation-Id` header / MDC key; servlet filter binding it to logs |
@@ -197,6 +198,7 @@ Auto-configuration: expose via `META-INF/spring/org.springframework.boot.autocon
 - Internal endpoints (`/internal/**`) are only called service-to-service with the forwarded admin JWT; they still require `ADMIN`.
 - CORS: gateway allows `http://localhost:5173`.
 - **Revocation** (Phase 8R, ADR-P6): disabling an account publishes `AccountDisabledEvent`; auth-service also publishes a `RevokedAccountsSnapshot` every 30 s. The gateway and every service reject a disabled user's existing token with 401 "Token has been revoked" at once, at most 30 s later if an event is lost, and answer 503 to every authenticated request when no snapshot is younger than 90 s (fail closed).
+- **Deployment boundary** (Phase 8R, R04): the gateway routes only `/api/**`. `/internal/**`, actuator endpoints other than health and info, and each service's Swagger UI are not reachable through it, and path traversal (`..`, `%2e%2e`, `..;`) is rejected with 400 before routing. Services still check the token and role themselves, so a direct call inside the Docker network gets the same 401/403. CORS origins come from `CORS_ALLOWED_ORIGINS` (default `http://localhost:5173`); any other origin gets 403 on pre-flight. `DemoDefaultsGuard` warns about the published demo secrets, the RabbitMQ `guest` account and the seed when `IMS_ENVIRONMENT=local`, and refuses to start with them otherwise (ADR-P2 revision).
 - Note for presentation: in AWS this maps to Amazon Cognito + RS256 + JWKS (CWK1 Table 17).
 
 ## 7. Service specifications
@@ -489,6 +491,8 @@ CREATE DATABASE workflow_db; CREATE DATABASE diagnosis_db; CREATE DATABASE billi
 ```
 One Postgres user `ims` for the prototype (state in README that production uses one user per service + RDS).
 
+As implemented (Phase 8R, R04; ADR-P3 revision): `ims` is the bootstrap superuser and is no longer used by any service. The one-shot compose service `postgres-roles` runs `infra/postgres/service-roles.sh` on every `up`. It creates one login per service (`auth_svc` ... `audit_svc`, passwords `AUTH_DB_PASSWORD` ... in `.env`). Each login owns its own database and tables, has no superuser, CREATEDB or CREATEROLE right, and is the only login allowed to connect to that database (`CONNECT` revoked from `PUBLIC`). The script is idempotent and converts an existing volume. It is still one PostgreSQL instance and one failure domain.
+
 Seeding: each service has a `@Profile("seed")`-guarded or `ims.seed.enabled=true` `CommandLineRunner` that inserts the PRD Section 9 data only if its table is empty. Seed IDs must be fixed (100000-100002, 500000-500001) so cross-service references line up. For seeded images/reports/tasks/charges, seed directly in each service's DB with consistent IDs and timestamps instead of relying on events (deterministic demo). Seeded image files are copied from `/seed/images` into storage on first start.
 
 
@@ -560,6 +564,19 @@ As implemented (Phase 8): no Spring in the CLI; `java.net.http.HttpClient` plus 
 - Each Spring service: multi-stage Dockerfile (Maven build stage → `eclipse-temurin:21-jre` runtime), `JAVA_TOOL_OPTIONS=-Xmx256m`, env vars for DB URL, Rabbit host, Eureka URL, `JWT_SECRET`, `depends_on` with `condition: service_healthy` for postgres and rabbitmq, healthcheck on `/actuator/health`.
 - Volumes: `pgdata`, `imagedata` (imaging-service `/data/images`), `./seed/images:/seed/images:ro`.
 - Expose only gateway (8080), eureka (8761), rabbit UI (15672), web (5173) to host by default; business service ports may be exposed for Swagger during development.
+- As implemented (Phase 8R, R04, superseding the line above): only the gateway (8080) and web client (5173) are published, bound to `${IMS_BIND_ADDRESS:-127.0.0.1}`. Eureka, RabbitMQ (AMQP and management), PostgreSQL, MinIO and the eight service ports are reachable only inside the Docker network. `docker-compose.dev.yml` is an opt-in override. It publishes those diagnostic ports on 127.0.0.1 and exposes the gateway route list. Use it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml up`, or set `COMPOSE_FILE` in `.env`. Other compose variables: `IMS_ENVIRONMENT` (default `local`), `SEED_ENABLED` (default `true`), `CORS_ALLOWED_ORIGINS` and the per-service database passwords. `scripts/exposure-check.sh` checks the boundary. Evidence is in `docs/remediation/R04-deployment-boundary.md`.
+- **Production boundary** (not implemented; prerequisites for any real deployment):
+  - TLS at the ingress (load balancer or gateway), and TLS or a service mesh on internal links: database, broker and service to service.
+  - Private subnets for everything except the ingress.
+  - Secrets in a secret manager, rotated, with one RabbitMQ account per service.
+  - Encryption at rest for the database, broker volumes and image bucket.
+  - Least-privilege cloud IAM.
+  - Automated backups with tested restore.
+  - Centralised logs, metrics and alerts (including outbox backlog and DLQ depth).
+  - RS256 tokens from a managed identity provider (ADR-P2).
+  - `IMS_ENVIRONMENT` set to something other than `local`, with `SEED_ENABLED=false`.
+
+  None of this is claimed as implemented, and the prototype is not presented as compliant with any healthcare regulation.
 
 - As implemented (Phase 5): every Java container gets its JVM options from the `x-jvm-options` anchor in `docker-compose.yml`: `-Xmx128m -Xss512k -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:TieredStopAtLevel=1`, overridable with `IMS_JVM_OPTS` in `.env`. With the Dockerfile default (`-Xmx256m`) nine services did not fit in a 2 GB Docker Desktop VM: the VM's OOM killer stopped JVMs in a loop. With the smaller settings the whole stack runs in about 1.4 GB. The Dockerfiles keep `-Xmx256m` for use outside compose. As implemented (Phase 6): the Docker Desktop VM was raised to 4 GB and the compose default heap to `-Xmx256m` (other options unchanged; the stack then uses about 2.8 GB idle); the 2 GB settings are kept in `.env.example` as `IMS_JVM_OPTS`. As implemented (Phase 8, clean-machine test): `docker compose down -v && docker compose up --build` first failed because auth-service took about 180 s to start with every JVM booting at once, longer than its healthcheck allowed (40 s `start_period` + 12 retries × 10 s), so compose never started patient-service and staff-service. Every Java healthcheck now has `start_period: 180s` with `start_interval: 5s` (failures in the start period do not count, and a service is marked healthy as soon as it answers, so a fast start is not delayed). The root `.dockerignore` also leaves out `docker-compose.yml`, `cli-client/src` and `**/src/test`, so changing the compose file, the CLI or a test no longer rebuilds all ten images. Measured on a 4 GB Docker Desktop VM with a warm Maven cache: image build 200 s, then 157 s until all 13 containers are healthy (about 6 minutes in total); starting again with no changes (`up --build`) takes about 1 minute.
 
@@ -585,7 +602,7 @@ As implemented (Phase 8): the parent POM runs the JaCoCo agent with every module
 
 ## 16. Observability (lightweight)
 
-- Actuator health on all services; gateway route list at `/actuator/gateway/routes`.
+- Actuator health on all services; gateway route list at `/actuator/gateway/routes` (since Phase 8R R04 only when `GATEWAY_ACTUATOR_ENDPOINTS` includes `gateway`, as `docker-compose.dev.yml` sets: the list is unauthenticated).
 - Correlation ID filter: gateway adds `X-Correlation-Id`; services put it in MDC and log pattern; forward it on outgoing HTTP calls and as an AMQP header.
 - Log one INFO line per event published/consumed: `event=ImageUploaded imageId=... patientId=...` (no names or conditions in logs: privacy).
 

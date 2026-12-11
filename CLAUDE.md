@@ -86,7 +86,7 @@ java -jar cli-client/target/cli-client.jar --api http://localhost:8080
 ./scripts/smoke-test.sh
 ```
 
-Useful URLs: gateway http://localhost:8080, Eureka http://localhost:8761, RabbitMQ http://localhost:15672 (guest/guest), web http://localhost:5173, Swagger per service `http://localhost:<port>/swagger-ui.html`.
+Useful URLs: gateway http://localhost:8080 and web http://localhost:5173 (the only published ports, on 127.0.0.1). With `docker-compose.dev.yml` (Phase 8R R04) also: Eureka http://localhost:8761, RabbitMQ http://localhost:15672 (user and password from `.env`), Swagger per service `http://localhost:<port>/swagger-ui.html`.
 
 ## Definition of done (per task)
 
