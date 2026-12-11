@@ -4,7 +4,7 @@
 |---|---|
 | Work package | R06 (gate 8R.4, conditional), see `Remediation.md` |
 | Date | 2026-12-11 |
-| Status | Done. Both original clients verified (`scripts/client-consistency-check.sh` 19/19). On 2026-12-11 Shaamil chose option B: a JavaFX desktop client was added and verified (24/24 tests, including 2 against the running stack). The module leader's reading of "different graphical user interfaces" is still to be recorded (section 5) |
+| Status | Done. Both original clients verified (`scripts/client-consistency-check.sh` 19/19). On 2026-12-11 Shaamil chose option B: a JavaFX desktop client was added and verified (24/24 tests, including 2 against the running stack). Position recorded in section 5 (no module leader reading obtained; none claimed) |
 | Check script | `scripts/client-consistency-check.sh` |
 
 ## 1. The question
@@ -87,10 +87,15 @@ Limits:
 - Running it needs a Java 21 runtime. The test machine has no local JDK, so the window was exercised headless (Monocle), not on a physical display.
 - In a slim Linux container without Pango, FreeType and Fontconfig, JavaFX cannot draw text. The UI test classes then skip with that reason; `scripts/desktop-client-test.sh` installs the libraries and runs them.
 
-## 5. Open item (for Shaamil)
+## 5. Interpretation: position taken
 
-The project has chosen option B (section 4). Still to record: the module leader's reading of "different graphical user interfaces", with the date:
+Decided by Shaamil on 2026-12-11. No reading from the module leader is recorded.
 
-> **[PLACEHOLDER: Shaamil to record the module leader's answer here.]**
+**Position:** the system offers three clients of one gateway, two of them graphical:
+- the React web client (browser);
+- the JavaFX desktop client (native window);
+- the CLI (text).
 
-Until this is filled in, the interpretation stays an open item in `IMPLEMENTATION_PLAN.md` and in the R08 regression matrix (FR14). The verification above stands either way.
+This meets "different graphical user interfaces" under both readings. If the phrase means several graphical screens, the role-specific React screens cover it. If it means more than one graphical client, the web and desktop clients cover it. Option B was chosen so that the requirement no longer depends on the lecturer's interpretation.
+
+**Disclosure:** no clarification was requested or received. The report should state the position above rather than cite approval. If the module leader gives a reading later, add it here with the date. The verification in sections 2 to 4 stands either way.

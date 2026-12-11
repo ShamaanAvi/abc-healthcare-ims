@@ -38,10 +38,10 @@ Use real screenshots from the IDE with the header box visible. One concept per s
 13. **Server and client sides**: gateway route config + React axios API module + CLI `ConsoleMenu` switch.
 
 ### Part 4: Running software
-14. **Infrastructure running**: Eureka dashboard (all services UP) and RabbitMQ queues.
+14. **Infrastructure running**: Eureka dashboard (all services UP) and RabbitMQ queues (start with `docker-compose.dev.yml`: since Phase 8R R04 these ports are not published by default).
 15. **Web UI**: 4-panel collage: admin dashboard, upload form, patient history timeline, doctor confirm screen.
-16. **CLI client** output and **resilience** proof (billing stopped, event queued, charge appears after restart).
-17. **Conclusion and future work**: what was built, limitations (HS256, single Postgres container, no DICOM viewer), next steps (AWS deployment per CWK1 Section 5, Cognito, HealthImaging, outbox pattern).
+16. **CLI and desktop client** output and **resilience** proof (billing stopped, event queued, charge appears after restart).
+17. **Conclusion and future work**: what was built, limitations (HS256 shared secret with a revocation list, single Postgres container with one login per service, no DICOM viewer, not deployed to AWS: cloud-ready, verified locally), next steps (AWS deployment per CWK1 Section 5, Cognito, HealthImaging, storage migration tool). The outbox pattern is implemented since Phase 8R R03.
 18. **Acknowledgement of GAI Contribution** (short, see Section 6).
 
 Design tips: one message per slide, large readable code (≥ 14 pt), consistent colour per service across all slides, slide numbers, no paragraphs of text.
@@ -89,7 +89,7 @@ Author: Shaamil (K-number) | Module: CI7250 | Submission: 15 January 2027
 One paragraph + link to docs/architecture/component.png.
 
 ## 2. Prerequisites
-Docker Desktop 4.x (8 GB RAM allocated), Java 21 (only for CLI / local build), Node 22 (only for web dev mode).
+Docker Desktop 4.x (8 GB RAM allocated), Java 21 (only for the CLI, the desktop client or a local build), Node 22 (only for web dev mode).
 
 ## 3. Quick start
 cp .env.example .env
@@ -100,9 +100,9 @@ Open http://localhost:5173
 (table from PRD Section 9)
 
 ## 5. Service map
-(table: service, port, database, Swagger URL)
+(table: service, port, database; Swagger URLs only with docker-compose.dev.yml since Phase 8R R04)
 
-## 6. Running the CLI client
+## 6. Running the CLI and desktop clients
 ## 7. Running tests and the smoke test
 ## 8. Configuration (env vars, s3 profile with MinIO)
 ## 9. Troubleshooting (ports in use, reset with docker compose down -v, slow first build)

@@ -124,4 +124,15 @@ The bucket should be created beforehand, with encryption, versioning and public 
 | `S3ImageStorage` against real AWS S3 | Needs an AWS account; MinIO verifies the same S3 API and SigV4 signing |
 | Storage migration tool | Section 4 defines the requirements; implementing it is future work |
 
-[PLACEHOLDER: Shaamil to record the module leader's answer on whether "cloud-ready, verified locally" is acceptable (R00 open question 4), if one is obtained.]
+### Position on cloud deployment
+
+Decided by Shaamil on 2026-12-11. No reading from the module leader is recorded.
+
+**Position:** the prototype is described as "cloud-ready, verified locally", never as deployed. This follows the assessed scope in PRD 5.2, where AWS deployment is future work designed in CWK1.
+
+The claim rests on the evidence in sections 3 to 5:
+- both storage adapters are verified;
+- every AWS-dependent setting is configuration, not code;
+- the CWK1 target is compared item by item with the running system.
+
+**Disclosure:** no clarification was requested or received, and no approval is claimed. If the module leader later asks for a live deployment, it needs an approved account and budget and a teardown plan (future-work row "Deployment of the CWK1 AWS target"). Record that request here with the date.

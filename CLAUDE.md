@@ -89,6 +89,16 @@ java -jar desktop-client/target/desktop-client.jar --api http://localhost:8080
 
 # smoke test end to end (expects £252.00 for the CT flow)
 ./scripts/smoke-test.sh
+
+# Phase 8R regression checks (stack running; see docs/remediation/R08-regression.md)
+node scripts/fr-regression-check.mjs         # FR1 to FR16 on fresh synthetic records
+./scripts/revocation-check.sh                # R02 disabled accounts and old tokens
+./scripts/event-delivery-check.sh            # R03 outbox, replay, dead letters
+./scripts/exposure-check.sh                  # R04 published ports, secrets, DB logins
+node scripts/access-audit-check.mjs          # R05 role/ownership matrix and audit
+./scripts/client-consistency-check.sh        # R06 web and CLI show the same data
+./scripts/storage-check.sh                   # R07 active storage profile (local or s3)
+./mvnw test && ./scripts/coverage-summary.sh # tests, then service + domain coverage
 ```
 
 Useful URLs: gateway http://localhost:8080 and web http://localhost:5173 (the only published ports, on 127.0.0.1). With `docker-compose.dev.yml` (Phase 8R R04) also: Eureka http://localhost:8761, RabbitMQ http://localhost:15672 (user and password from `.env`), Swagger per service `http://localhost:<port>/swagger-ui.html`.
