@@ -73,7 +73,7 @@ IDs match CWK1 Table 7 exactly. Keep them; they are the traceability thread.
 | FR11 | As an admin I see total number of patients and total cost. | `GET /api/patients/count` and `GET /api/billing/summary` return correct numbers; shown on admin dashboard and in CLI. | patient, billing | Must |
 | FR12 | As a doctor or patient I see the patient history ordered by date. | `GET /api/patients/{id}/history` merges tasks, reports and charges into one list sorted by timestamp (newest first, with option `order=asc`), plus total cost. | patient | Must |
 | FR13 | As staff I can query patients and images by attributes. | Patients by name fragment or ID; images by patientId, modality, diseaseCategory, date range. | patient, imaging | Should |
-| FR14 | As the business I can reach the system from different clients. | Same API used by web client and CLI client; both shown in demo. | gateway, clients | Must |
+| FR14 | As the business I can reach the system from different clients. | Same API used by web client and CLI client; both shown in demo. Verified in Phase 8R R06 (same data and refusals in both clients, `scripts/client-consistency-check.sh`); whether React role screens plus the CLI meet the brief's "different graphical user interfaces" is open until the module leader answers (`docs/remediation/R06-clients.md`). | gateway, clients | Must |
 | FR15 | As a DPO I can see who accessed patient data. | Reads and changes of patient data publish `AuditEvent`; `GET /api/audit?patientId=` lists them (ADMIN only). | audit | Should |
 | FR16 | As a doctor I can record a consultation task. | `POST /api/workflow/tasks` with `taskType=CONSULTATION` creates task and charge (£60). | workflow | Could |
 
